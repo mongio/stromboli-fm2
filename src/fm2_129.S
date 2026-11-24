@@ -313,6 +313,8 @@ fx_req_key:
     movw r12, #0x3F80
     ldrb r0, [r12]
     cbz r0, fx_req_key_done
+    cmp r0, #3                    @ 1.30 DLY+REV: key 3, mono
+    beq fx_req_key_done
     ldrb r1, [r12, #3]
     orr r0, r0, r1, lsl #2
 fx_req_key_done:
@@ -320,6 +322,10 @@ fx_req_key_done:
 
 /* r0 = layout key -> r0 = number of slots per channel. */
 fx_slots:
+    cmp r0, #3                    @ 1.30 DLY+REV: 8 bit, 640 ms
+    itt eq
+    moveq r0, #16000
+    bxeq lr
     and r1, r0, #3
     cmp r1, #2
     ite eq
@@ -396,12 +402,9 @@ fx_audio:
     strh r0, [r4, #0x1A]
 fx_run:
     ldrb r0, [r4, #1]
-    cbnz r0, fx_run_delay
-    mov r0, r5
-    ldr r12, =0x00001461
-    blx r12
-    b fx_after
-fx_run_delay:
+    cbz r0, fx_run_plate
+    cmp r0, #3
+    beq fx_run_combo
     bl fx_delay
 fx_after:
     cmp r6, #1
@@ -422,6 +425,12 @@ fx_after:
     strb r0, [r4, #0x19]
 fx_exit:
     pop {r4, r5, r6, r7, pc}
+fx_run_plate:
+    bl fx_plate
+    b fx_after
+fx_run_combo:
+    bl fx_combo
+    b fx_after
 fx_clear:
     ldrh r0, [r4, #0x1A]
     ldr r1, =0x20029B00
@@ -449,34 +458,304 @@ fx_clear_out:
 
 /* Buffer cleared: start the requested effect from silence. */
 fx_reset:
-    push {r4, lr}
-    movw r4, #0x3F80
-    bl fx_req_key
-    strb r0, [r4, #1]
-    movs r2, #0
-    strb r2, [r4, #0x19]
-    strh r2, [r4, #0x1A]
-    strb r2, [r4, #7]
-    str r2, [r4, #0x1C]
-    str r2, [r4, #0x20]
-    str r2, [r4, #0x24]
-    str r2, [r4, #0x2C]
-    str r2, [r4, #0x30]
-    str r2, [r4, #0x34]
-    str r2, [r4, #0x38]
-    str r2, [r4, #0x3C]
-    str r2, [r4, #0x40]
-    str r2, [r4, #0x48]
-    str r2, [r4, #0x4C]
-    str r2, [r4, #0x50]
-    str r2, [r4, #0x54]
-    cbz r0, fx_reset_done
-    bl fx_samples
+    ldr r12, =0x2001655D          @ 1.30: fx_reset_s (SRAM table)
+    bx r12
+
+
+/* ================================================================ */
+/* 1.30 lush reverb (type REVRB): replaces the Korg reverb 0x1460.
+ * Plate after Dattorro (1997): 4 input allpasses, two cross-coupled tank
+ * branches (modulated allpass, delay, damping lowpass, decay, allpass,
+ * delay), 4 output taps per side; 2 input allpasses (CPU). Runs at fs/2 (25 kHz) like the delay, on
+ * the same buffer: one 16384-sample int16 ring (FV-1 style, pointer p
+ * decreasing, line i at [p + base_i .. p + base_i + N_i]), sizes 0.714 x
+ * Dattorro's. Pages: Fb (+06, 0..100) = decay 0.70..0.97, dt LIBERO slider
+ * (+05, 0..127) = damping (0 bright .. 127 dark).
+ * State (shared with the delay, cleared by fx_reset): +1C input lowpass,
+ * +20 first half sample, +24 p, +2C/+30 damping L/R, +34..+40 outputs,
+ * +50 LFO phase, +07 half-rate phase. */
+.equ RV_AP1, 0
+.equ RV_AP1_N, 101
+.equ RV_AP2, 102
+.equ RV_AP2_N, 76
+.equ RV_AP3, 179
+.equ RV_AP3_N, 271
+.equ RV_AP4, 451
+.equ RV_AP4_N, 198
+.equ RV_MAPL, 650
+.equ RV_MAPL_N, 496
+.equ RV_DL1, 1147
+.equ RV_DL1_N, 3180
+.equ RV_APL2, 4328
+.equ RV_APL2_N, 1285
+.equ RV_DL2, 5614
+.equ RV_DL2_N, 2656
+.equ RV_MAPR, 8271
+.equ RV_MAPR_N, 664
+.equ RV_DR1, 8936
+.equ RV_DR1_N, 3011
+.equ RV_APR2, 11948
+.equ RV_APR2_N, 1896
+.equ RV_DR2, 13845
+.equ RV_DR2_N, 2258
+
+.macro RDL reg, off
+    movw \reg, #(\off)
+    add \reg, \reg, r12
+    ubfx \reg, \reg, #0, #14
+    ldrsh.w \reg, [r3, \reg, lsl #1]
+.endm
+.macro WRL reg, off, tmp
+    movw \tmp, #(\off)
+    add \tmp, \tmp, r12
+    ubfx \tmp, \tmp, #0, #14
+    ssat \reg, #16, \reg
+    strh.w \reg, [r3, \tmp, lsl #1]
+.endm
+/* allpass on r6, gain g Q15: t = line end; w = x - g t; y = t + g w */
+.macro RAP base, n, g
+    RDL r0, (\base+\n)
+    movw r1, #(\g)
+    mul r2, r0, r1
+    sub r6, r6, r2, asr #15
+    mul r2, r6, r1
+    add r2, r0, r2, asr #15
+    WRL r6, \base, r1
+    mov r6, r2
+.endm
+/* modulated allpass: read at base + n - 16 + m, m = r9 (Q12, 0..16) */
+.macro RMAP base, n, g
+    lsrs r0, r9, #12
+    movw r1, #(\base+\n-16)
+    add r0, r0, r1
+    add r0, r0, r12
+    ubfx r1, r0, #0, #14
+    ldrsh.w r2, [r3, r1, lsl #1]
+    adds r0, #1
+    ubfx r1, r0, #0, #14
+    ldrsh.w r1, [r3, r1, lsl #1]
+    sub r1, r1, r2
+    ubfx r0, r9, #0, #12
+    mul r1, r1, r0
+    add r0, r2, r1, asr #12
+    movw r1, #(\g)
+    mul r2, r0, r1
+    sub r6, r6, r2, asr #15
+    mul r2, r6, r1
+    add r2, r0, r2, asr #15
+    WRL r6, \base, r1
+    mov r6, r2
+.endm
+/* output: r0 = (a + b - c - d) << 12 (line values at those offsets) */
+.macro TAPS a, b, c, d
+    RDL r0, (\a)
+    RDL r1, (\b)
+    add r0, r0, r1
+    RDL r1, (\c)
+    sub r0, r0, r1
+    RDL r1, (\d)
+    sub r0, r0, r1
     lsls r0, r0, #12
-    str r0, [r4, #0x28]
+.endm
+
+fx_plate:
+    push {r6, r7, r8, r9, r10, r11, lr}
+    ldr r0, [r5]
+    ldr r1, [r4, #0x1C]
+    sub r2, r0, r1
+    add r1, r1, r2, asr #1
+    add r1, r1, r2, asr #3
+    str r1, [r4, #0x1C]
+    ldr r3, =0x20029B00
+    ldr r12, [r4, #0x24]
+    /* decay r7, damping coefficient r8 (Q15) */
+    ldrb r0, [r4, #6]
+    movs r2, #88
+    movw r7, #22938
+    mla r7, r0, r2, r7
+    ldrb r0, [r4, #5]
+    movs r2, #180
+    movw r8, #32767
+    mls r8, r0, r2, r8
+    ldrb r2, [r4, #7]
+    eors r2, r2, #1
+    strb r2, [r4, #7]
+    beq fp_tick
+    /* frame A: keep the input; right branch of the tank (input of the
+     * last tick), the taps, output the midpoint (the work is split over the
+     * two frames of the pair to keep the peak low) */
+    str r1, [r4, #0x20]
+    ldr r0, [r4, #0x50]
+    add r0, r0, #0x40000000
+    eor r9, r0, r0, asr #31
+    lsrs r9, r9, #15
+    ldr r6, [r4, #0x48]
+    RMAP RV_MAPR, RV_MAPR_N, 22938
+    WRL r6, RV_DR1, r0
+    RDL r6, (RV_DR1+RV_DR1_N)
+    ldr r0, [r4, #0x30]
+    sub r1, r6, r0
+    mul r1, r1, r8
+    add r0, r0, r1, asr #15
+    str r0, [r4, #0x30]
+    mul r6, r0, r7
+    asrs r6, r6, #15
+    adr r2, rv_ap_r2
+    bl rv_ap
+    WRL r6, RV_DR2, r0
+    ldr r0, [r4, #0x3C]
+    str r0, [r4, #0x34]
+    ldr r0, [r4, #0x40]
+    str r0, [r4, #0x38]
+    TAPS RV_DR1+190, RV_DR1+2123, RV_APR2+1366, RV_DL2+761
+    str r0, [r4, #0x3C]
+    TAPS RV_DL1+252, RV_DL1+2590, RV_APL2+877, RV_DR2+86
+    str r0, [r4, #0x40]
+    ldr r1, [r4, #0x38]
+    asrs r0, r0, #1
+    add r0, r0, r1, asr #1
+    str r0, [r5, #4]
+    ldr r0, [r4, #0x34]
+    ldr r1, [r4, #0x3C]
+    asrs r0, r0, #1
+    add r0, r0, r1, asr #1
+    str r0, [r5]
+    pop {r6, r7, r8, r9, r10, r11, pc}
+fp_tick:
+    /* frame B: input, diffusion, left branch; output the new pair */
+    ldr r0, [r4, #0x20]
+    asrs r0, r0, #1
+    add r6, r0, r1, asr #1
+    asrs r6, r6, #14              @ input / 2 as int16
+    adr r2, rv_ap_1
+    bl rv_ap
+    adr r2, rv_ap_3
+    bl rv_ap
+    mov r10, r6
+    /* cross feeds (ends of the tank delays) */
+    RDL r11, (RV_DR2+RV_DR2_N)
+    RDL lr, (RV_DL2+RV_DL2_N)
+    /* LFO: triangle 0..16 samples Q12, ~0.6 Hz, right in quadrature */
+    ldr r0, [r4, #0x50]
+    movw r1, #0x9A5D
+    movt r1, #0x0001
+    add r0, r0, r1
+    str r0, [r4, #0x50]
+    eor r9, r0, r0, asr #31
+    lsrs r9, r9, #15
+    /* tank inputs: diffused input + decay x the other branch */
+    mul r0, r11, r7
+    add r6, r10, r0, asr #15
+    mul r0, lr, r7
+    add r0, r10, r0, asr #15
+    str r0, [r4, #0x48]
+    /* left branch */
+    RMAP RV_MAPL, RV_MAPL_N, 22938
+    WRL r6, RV_DL1, r0
+    RDL r6, (RV_DL1+RV_DL1_N)
+    ldr r0, [r4, #0x2C]
+    sub r1, r6, r0
+    mul r1, r1, r8
+    add r0, r0, r1, asr #15
+    str r0, [r4, #0x2C]
+    mul r6, r0, r7
+    asrs r6, r6, #15
+    adr r2, rv_ap_l2
+    bl rv_ap
+    WRL r6, RV_DL2, r0
+    ldr r0, [r4, #0x3C]
+    str r0, [r5]
+    ldr r0, [r4, #0x40]
+    str r0, [r5, #4]
+    subs r12, #1
+    ubfx r12, r12, #0, #14
+    str r12, [r4, #0x24]
+    pop {r6, r7, r8, r9, r10, r11, pc}
+/* 1.30 DLY+REV: the 8-bit delay (640 ms, after the reverb in the buffer)
+ * into the reverb; out = reverb + echo. The echo is a plain 8-bit line
+ * read without interpolation (dirtier than DELAY), at 25 kHz on the
+ * reverb's tick frames; length from the dt page (SYNC or LIBERO). The reverb has its own state
+ * (PLATE2, SRAM). */
+.equ PLATE2, 0x2001AFE0
+fx_combo:
+    push {r4, r6, r7, lr}
+    ldr r6, [r5]
+    ldr r3, =0x20031B00           @ echo line: 16000 bytes after the reverb
+    ldr r1, =PLATE2
+    ldrb r0, [r1, #7]
+    cbnz r0, fc_tick              @ the reverb ticks on this frame too
+    movs r0, #3
+    bl fx_samples
     str r0, [r4, #0x44]
-fx_reset_done:
-    pop {r4, pc}
+    b fc_mix
+fc_tick:
+    /* 8-bit line, no interpolation (dirty): e = line[w - D] */
+    ldr r2, [r4, #0x24]
+    ldr r0, [r4, #0x44]
+    subs r0, r2, r0
+    it mi
+    addmi r0, r0, #16000
+    ldrsb r7, [r3, r0]
+    lsls r7, r7, #8
+    str r7, [r4, #0x3C]
+    ldrb r0, [r4, #6]
+    movw r1, #327
+    mul r0, r0, r1
+    mul r0, r7, r0
+    asrs r1, r6, #13
+    add r0, r1, r0, asr #15
+    ssat r0, #16, r0
+    asrs r0, r0, #8
+    strb r0, [r3, r2]
+    adds r2, #1
+    movw r1, #16000
+    cmp r2, r1
+    it hs
+    movhs r2, #0
+    str r2, [r4, #0x24]
+fc_mix:
+    ldr r7, [r4, #0x3C]
+    add r0, r6, r7, lsl #13
+    str r0, [r5]
+    ldr r4, =PLATE2
+    bl fx_plate
+    ldr r0, [r5]
+    add r0, r0, r7, lsl #12
+    str r0, [r5]
+    ldr r0, [r5, #4]
+    add r0, r0, r7, lsl #12
+    str r0, [r5, #4]
+    pop {r4, r6, r7, pc}
+
+/* allpass on r6, r2 -> base, length, gain Q15:
+ * t = line end; w = x - g t; y = t + g w; w into the line, r6 = y */
+rv_ap:
+    ldrh r9, [r2]
+    ldrh r0, [r2, #2]
+    add r0, r0, r9
+    add r0, r0, r12
+    ubfx r0, r0, #0, #14
+    ldrsh.w r0, [r3, r0, lsl #1]
+    ldrh r1, [r2, #4]
+    mul r2, r0, r1
+    sub r6, r6, r2, asr #15
+    mul r2, r6, r1
+    add r2, r0, r2, asr #15
+    add r9, r9, r12
+    ubfx r9, r9, #0, #14
+    ssat r6, #16, r6
+    strh.w r6, [r3, r9, lsl #1]
+    mov r6, r2
+    bx lr
+    .align 2
+rv_ap_1:  .hword RV_AP1, RV_AP1_N, 24576
+rv_ap_3:  .hword RV_AP3, RV_AP3_N, 20480
+    .hword 0
+rv_ap_l2: .hword RV_APL2, RV_APL2_N, 16384, 0
+rv_ap_r2: .hword RV_APR2, RV_APR2_N, 16384
+    .align 2
+    .align 2
+    .ltorg
 
 /* Delay, one frame. r4 = state, r5 = io pair. */
 fx_delay:

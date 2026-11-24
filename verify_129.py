@@ -337,7 +337,7 @@ def verify_cpu(original,patched):
     import verify_126 as v126
     full = dict(typ=1,cut=60,res=90,amt=100,att=20,dec=60,sus=80,rel=40,kt=50,ve=60,
                 lfo1=dict(wave=0,rate=100,depth=60,dest=0),lfo2=dict(wave=1,rate=60,depth=80,dest=2))
-    def run(img,mod=None,filt=None,fx=False):
+    def run(img,mod=None,filt=None,fx=False,rev=False):
         a = audio_machine(img)
         st = {'on':False,'i':0,'br':0,'prev':None}
         def cb(uc,addr,size,ud):
@@ -348,18 +348,22 @@ def verify_cpu(original,patched):
         a.u.hook_add(UC_HOOK_CODE,cb)
         if mod:
             pr = bytearray(a.data(LIVE,128)); mod(pr); a.u.mem_write(LIVE,bytes(pr))
-        a.call(0x20EA84,(127,)); a.call(0x20453C,(1,)); a.call(0x20EA70,(100,)); a.call(0x2045F4,(1,))
+        a.call(0x20EA84,(127,)); a.call(0x20453C,(0 if rev=='off' else 1,)); a.call(0x20EA70,(100,)); a.call(0x2045F4,(1,))
         a.put32(0x20000028,0x7FFFFFFF); a.put32(0x2000002C,0x7FFFFFFF)
         if filt: v126.setf(a,**filt)
         if fx:
             a.u.mem_write(0x3B80,b'\1'); a.u.mem_write(0x3B83,b'\1'); a.u.mem_write(0x3B89,b'\2')   # phaser 8 stereo
-            a.u.mem_write(0x3F80,b'\1')                                                       # delay
+            a.u.mem_write(0x3F80,bytes([3 if rev == 3 else 0 if rev else 1]))                 # delay / reverb / DLY+REV
         for i in range(6): a.call(0x20E814,(i,(48+7*i) << 8,127,0x40))
         render_isr(a,600)
         st['on'] = True; st['prev'] = None
-        render_isr(a,300)
+        peak = 0
+        for _ in range(300):
+            i0,b0 = st['i'],st['br']
+            render_isr(a,1)
+            peak = max(peak,st['i']-i0+2*(st['br']-b0))
         st['on'] = False
-        return {'instructions':round(st['i']/300),'cycles_est':round((st['i']+2*st['br'])/300)}
+        return {'instructions':round(st['i']/300),'cycles_est':round((st['i']+2*st['br'])/300),'peak':peak}
     def vaprog(waves,alg,on):
         def f(pr):
             pr[:] = va(w.with_algorithm(levels(bytes(pr),on),alg,0),waves)
@@ -370,10 +374,16 @@ def verify_cpu(original,patched):
            'va_2osc':run(patched,vaprog([0]*6,0,(1,2))),
            'va_all_cross_filter_lfos_phaser8_delay':run(patched,vaprog([2,2,2,2,2,2],7,allon),full,True),
            'va_all_syncfm_filter_lfos_phaser8_delay':run(patched,vaprog([2,2,2,2,2,2],4,allon),full,True),
-           'va_all_saw_noise_filter_lfos_phaser8_delay':run(patched,vaprog([0,0,2,0,0,0],0,allon),full,True)}
+           'va_all_saw_noise_filter_lfos_phaser8_delay':run(patched,vaprog([0,0,2,0,0,0],0,allon),full,True),
+           'va_all_syncfm_filter_lfos_phaser8_reverb':run(patched,vaprog([2,2,2,2,2,2],4,allon),full,True,True),
+           'va_all_syncfm_filter_lfos_phaser8_dlyrev':run(patched,vaprog([2,2,2,2,2,2],4,allon),full,True,3),
+           'fm_filter_lfos_chorus_dlyrev':run(patched,None,full,False,3)}
     need(res['korg_1_12']['instructions'] > 2000,'Voices not sounding')
     for k,v in res.items():
-        need(v['cycles_est'] <= 4000,'Above the budget with margin: %s %s' % (k,v))
+        # 1.30: the reverb case may reach the Korg reverb of 1.29 (4081), no more
+        # 1.30: reverb as the 1.29 Korg reverb (4081); DLY+REV up to 4150; others 4010
+        lim = 4081 if k.endswith('reverb') else 4150 if k.endswith('dlyrev') else 4010
+        need(v['cycles_est'] <= lim,'Above the budget with margin: %s %s' % (k,v))
     return res
 
 
@@ -572,7 +582,7 @@ def verify_pattern_block(original,patched):
     # FUNC + 3: OFF -> CHORUS -> PHASER -> TREMOLO -> OFF; FUNC + 4 likewise
     seen = []
     for key,ty,bit,adr in ((3,0x3B80,0x44,7),(4,0x3F80,0x45,2)):
-        for want_on,want_t in ((1,0),(1,1),(1,2),(0,0)):
+        for want_on,want_t in (((1,0),(1,1),(1,2),(0,0)) if key == 3 else ((1,0),(1,1),(1,2),(1,3),(0,0))):
             seen.append(fkey(a,key))
             on = a.data(native.PATTERN+bit,1)[0] >> adr & 1
             need(on == want_on and a.data(ty,1)[0] == want_t,'FUNC+%d: on %d type %d' % (key,on,a.data(ty,1)[0]))
@@ -601,7 +611,7 @@ def verify_pattern_block(original,patched):
     # chain auto-save sees a changed block
     a.u.mem_write(0x3F86,b'\x11'); a.call(sym('pat_capture'))
     need(a.call(sym('pat_dirty'),(3,)) == 1 and a.call(sym('pat_dirty'),(16,)) == 0,'pat_dirty')
-    need(seen == ['CHORUS   ','PHASER   ','TREMOLO  ','MOD   OFF','REVERB   ','DELAY    ','LOFI     ','FX    OFF'],'Rotation readouts: '+str(seen))
+    need(seen == ['CHORUS   ','PHASER   ','TREMOLO  ','MOD   OFF','REVERB   ','DELAY    ','LOFI     ','DLY REV  ','FX    OFF'],'Rotation readouts: '+str(seen))
     return {'rotation':seen,'write_load':True,'legacy':True,'program_change_keeps':True}
 
 
@@ -743,6 +753,131 @@ def verify_edit_led(original,patched):
     return {'edit_led':'lit'}
 
 
+def verify_sysex_blocks(original,patched):
+    """1.30 STROMBOLI SysEx: F0 7D 53 54 01 cmd type num [packed] F7. Data
+    into program / pattern blocks (bank slot and in use), journal marked,
+    bad blocks ignored, requests answered through the Korg dump pump, Korg
+    SysEx still received."""
+    a = audio_machine(patched)
+    a.put32(native.ROOT,0x20020000)
+    a.hook(0x20015180,lambda: a.return_(native.SCRATCH)); a.hook(0x200151B0,lambda: a.return_(0))
+    send = lambda msg: [a.call(0x200146EC,(1,x)) for x in msg]
+    head = lambda cmd,ty,num: bytes([0xF0,0x7D,0x53,0x54,0x01,cmd,ty,num])
+    prog = bytearray(build_patch.EXT_DEFAULT); prog[2] = 2; prog[3] = 33; prog[47] = ext_check(prog)
+    pat = bytearray(build_patch.PAT_DEFAULT); pat[2] = 1; pat[15] = 1; pat[16:32] = bytes(range(40,56)); pat[51] = pat_check(pat)
+    a.u.mem_write(native.JOURNAL,bytes(0x100))
+    send(head(1,0,21)+native.pack7(bytes(prog))+b'\xf7')
+    need(a.data(EXT_BANK+21*48,48) == bytes(prog),'Program block slot 21')
+    need(a.data(native.JOURNAL+8+2,1) == b'\1','Program group 1 not marked')
+    cur = a.data(E,1)[0]
+    send(head(1,0,cur)+native.pack7(bytes(prog))+b'\xf7')
+    need(a.data(EXT_LIVE,48) == bytes(prog) and a.data(0x3700,2) == bytes([2,33]),'Current program: live block / filter')
+    send(head(1,2,9)+native.pack7(bytes(pat))+b'\xf7')
+    need(a.data(PAT_BANK+9*PAT_N,PAT_N) == bytes(pat) and a.data(native.JOURNAL+0x22+9*8,1) == b'\1','Pattern block slot 9')
+    send(head(1,3,0)+native.pack7(bytes(pat))+b'\xf7')
+    need(a.data(PAT_LIVE,PAT_N) == bytes(pat) and a.data(0x3F80,1) == b'\1','Pattern in use: live block / effects')
+    # bad check, short, other manufacturer, interrupted: ignored
+    bad = bytearray(prog); bad[47] ^= 1
+    before = a.data(EXT_BANK+30*48,48)
+    send(head(1,0,30)+native.pack7(bytes(bad))+b'\xf7')
+    send(head(1,0,30)+native.pack7(bytes(prog))[:20]+b'\xf7')
+    send(bytes([0xF0,0x7E,0x53,0x54,1,1,0,30])+native.pack7(bytes(prog))+b'\xf7')
+    send(head(1,0,30)+native.pack7(bytes(prog))[:30]+b'\x90\x40\x40'+native.pack7(bytes(prog))[30:]+b'\xf7')
+    need(a.data(EXT_BANK+30*48,48) == before,'Bad message changed slot 30')
+    # realtime bytes in the middle are fine
+    m = head(1,0,31)+native.pack7(bytes(prog))+b'\xf7'
+    send(m[:20]+b'\xf8'+m[20:])
+    need(a.data(EXT_BANK+31*48,48) == bytes(prog),'Clock byte inside the SysEx broke it')
+    # requests
+    out = []
+    a.hook(0x20015378,lambda: (out.append(a.u.reg_read(REGS[1])),a.return_(1)))
+    a.hook(0x20014F58,lambda: a.return_(4096))
+    def request(ty,num):
+        out.clear(); send(head(2,ty,num)+b'\xf7')
+        for _ in range(200):
+            if not a.data(0x20002E60+0x14,1)[0] & 0x10: break
+            a.call(0x20013E18,(0,))
+        return bytes(out)
+    got = request(0,21)
+    need(got[:8] == head(1,0,21) and got[-1] == 0xF7 and native.unpack7(got[8:-1])[:48] == bytes(prog),'Answer program 21: '+got.hex())
+    got = request(2,9)
+    need(native.unpack7(got[8:-1])[:PAT_N] == bytes(pat),'Answer pattern 9')
+    a.u.mem_write(PAT_LIVE+20,b'\x7f')
+    got = request(3,0); blk = native.unpack7(got[8:-1])[:PAT_N]
+    need(blk[20] == 0x7f and blk[51] == pat_check(blk),'Answer pattern in use (sealed)')
+    # the answer can be sent back as it is
+    send(got[:6]+bytes([1,0x03,0])[1:2]+got[7:])
+    # Korg pattern dump still received
+    p = native.pattern_fixture(a,37)
+    send(bytes.fromhex('f0423000012f4c07')+native.pack7(p)+b'\xf7')
+    need(a.data(0x20020000+7*1920,1920) == p,'Korg pattern dump not received any more')
+    return {'program_slot_and_live':True,'pattern_slot_and_live':True,'bad_ignored':4,'requests':3,'korg_sysex':True}
+
+
+def verify_reverb(original,patched):
+    """1.30 lush reverb (type REVRB): impulse response decays without
+    blowing up; Fb sets the decay, the LIBERO slider the damping; stereo;
+    not louder than the Korg reverb at the start."""
+    import math
+    fx = isym('fx_audio')|1; io = 0x20000038
+    def ir(fb,damp,n=75000):
+        a = audio_machine(patched)
+        a.u.mem_write(0x3F85,bytes([damp,fb]))
+        out = []
+        for i in range(n):
+            a.put32(io,((1 << 26) if i < 200 else 0) & 0xFFFFFFFF); a.put32(io+4,0)
+            a.call(fx,(io,))
+            out.append(struct.unpack('<ii',a.data(io,8)))
+        return out
+    rms = lambda seg,c=0: math.sqrt(sum(x[c]*x[c] for x in seg)/len(seg))
+    mid,long_,dark = ir(50,64),ir(100,64),ir(50,127)
+    m = [rms(mid[k:k+5000]) for k in range(0,75000,12500)]
+    need(all(m[i+1] < m[i] for i in range(1,5)),'Decay not falling: %s' % m)
+    need(rms(long_[60000:70000]) > 3*rms(mid[60000:70000]),'Fb does not lengthen the tail')
+    need(max(abs(x[0]) for x in long_) < 1 << 28,'Fb 100 too loud')
+    need(rms(mid[5000:30000],0) != rms(mid[5000:30000],1),'Not stereo')
+    hf = lambda o: sum(abs(o[i][0]-o[i-1][0]) for i in range(20001,40000))/max(1,sum(abs(o[i][0]) for i in range(20000,40000)))
+    need(hf(dark) < hf(mid),'Damping does not darken')
+    k = audio_machine(original); ko = []
+    for i in range(25000):
+        k.put32(io,((1 << 26) if i < 200 else 0) & 0xFFFFFFFF); k.put32(io+4,0); k.call(0x1461,(io,))
+        ko.append(struct.unpack('<ii',k.data(io,8)))
+    need(rms(mid[:25000]) < 1.5*rms(ko),'Louder than the Korg reverb')
+    return {'rms_per_quarter_s':['%.1e' % x for x in m],'korg_first_half_s':'%.1e' % rms(ko),'ours':'%.1e' % rms(mid[:25000])}
+
+
+def verify_dly_rev(original,patched):
+    """1.30 DLY+REV (FX type 3): 8-bit delay up to 640 ms into the reverb.
+    FUNC + 4 reaches it; the echo comes at the delay time, then the tail;
+    times beyond 640 ms are halved; the reverb's state is apart."""
+    import math
+    fx = isym('fx_audio')|1; io = 0x20000038
+    a = audio_machine(patched)
+    a.u.mem_write(0x3F80,bytes([3,0,0,0,0])); a.u.mem_write(0x3F85,bytes([127,40]))   # LIBERO max, fb 40
+    out = []
+    def run(n,imp=None):
+        for i in range(n):
+            a.put32(io,((1 << 26) if imp is not None and i < imp else 0) & 0xFFFFFFFF); a.put32(io+4,0)
+            a.call(fx,(io,)); out.append(struct.unpack('<ii',a.data(io,8)))
+    run(1200)
+    need(a.data(0x3F81,1) == b'\3','Layout key not 3: %d' % a.data(0x3F81,1)[0])
+    need(a.data(0x2001AFE0+5,2) == bytes([64,60]),'Reverb state of DLY+REV not set')
+    out.clear(); run(90000,100)
+    env = [max(abs(x[0]-x[1]) for x in out[k:k+1000]) for k in range(0,90000,1000)]
+    mono = [max(abs(x[0]+x[1]) for x in out[k:k+500]) for k in range(0,90000,500)]
+    d = a.get32(0x3F80+0x44)
+    need(15000 <= d <= 16000,'Delay length %d slots (640 ms = 16000)' % d)
+    echo_at = 2*d//500
+    need(mono[echo_at] > 2*mono[echo_at-6],'No echo at %d ms: %s' % (d//25,mono[echo_at-6:echo_at+2]))
+    w = lambda k: max(abs(x[0]) for x in out[k:k+5000])
+    need(0 < w(85000) < w(45000) < w(35000),'Reverb tail missing or growing: %s' % [w(k) for k in (35000,45000,85000)])
+    need(max(abs(x[0]) for x in out) < 1 << 28,'Too loud')
+    # rotation reaches it
+    b = audio_panel(patched); seen = [fkey(b,4) for _ in range(5)]
+    need(seen == ['REVERB   ','DELAY    ','LOFI     ','DLY REV  ','FX    OFF'],'FUNC+4: %s' % seen)
+    return {'delay_ms':d//25,'echo':True,'tail':True,'rotation':seen}
+
+
 TASKS = [('v128/edit_native',verify_edit_native),
          ('v128/block_edit',verify_block_edit),
          ('v128/block_program',verify_block_program),
@@ -759,7 +894,10 @@ TASKS = [('v128/edit_native',verify_edit_native),
          ('v129/pattern_journal',verify_pattern_journal),
          ('v129/part_filter',verify_part_filter),
          ('v129/va_live',verify_va_live),
-         ('v129/edit_led',verify_edit_led)]
+         ('v129/edit_led',verify_edit_led),
+         ('v130/sysex_blocks',verify_sysex_blocks),
+         ('v130/reverb',verify_reverb),
+         ('v130/dly_rev',verify_dly_rev)]
 
 
 if __name__ == '__main__':

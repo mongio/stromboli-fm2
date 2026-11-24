@@ -251,7 +251,7 @@ def verify_fx_per_pattern(original,patched):
     need(a.data(0x3F80,1) == b'\2','Block of pattern 3 not used')
     b = panel.machine(patched)
     v.page_to(b,10)                      # 1.24: FX is page 10
-    b.call(0x2059D0,(3,64,0,0)); panel.check_display(b,'FX DELAY ')
+    b.call(0x2059D0,(3,42,0,0)); panel.check_display(b,'FX DELAY ')     # 1.30: 4 types
     import probability_format as pf
     got = sum(((b.data(v.PATTERN+pf.OFFSET+13+i,1)[0] >> 7) & 1) << i for i in range(2))
     need(got == 0,'FX page wrote the PRB3 bits: '+str(got))

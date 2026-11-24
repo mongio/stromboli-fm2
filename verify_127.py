@@ -123,7 +123,7 @@ def verify_off_identical(original,patched):
     outs = []
     for img in (original,patched):
         a = machine(img)
-        a.call(0x20EA84,(100,)); a.call(0x20453C,(1,)); a.call(0x20EA70,(100,)); a.call(0x2045F4,(1,))
+        a.call(0x20EA84,(100,)); a.call(0x20453C,(0,)); a.call(0x20EA70,(100,)); a.call(0x2045F4,(1,))
         a.put32(0x20000028,0x7FFFFFFF); a.put32(0x2000002C,0x7FFFFFFF)
         for i,n in enumerate((48,55,60,64,67,72)): a.call(0x20E814,(i,n << 8,110,0x40))
         outs.append(render_isr(a,4000,service_every=64))

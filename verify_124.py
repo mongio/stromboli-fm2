@@ -245,11 +245,11 @@ def verify_lofi(original,patched):
     need(db[-1] < db[1],'DELAY with Fb byte 120 should still decay (max 100): '+str(db))
     # Fb page: 120 with LOFI, 100 with DELAY
     b = panel.machine(patched)
-    v.page_to(b,10); b.call(0x2059D0,(3,127,0,0))           # FX LOFI
+    v.page_to(b,10); b.call(0x2059D0,(3,90,0,0))            # FX LOFI (1.30: 4 types)
     panel.button(b,6,True); panel.button(b,6,False); panel.button(b,6,True); panel.button(b,6,False)
     b.call(0x2059D0,(3,127,0,0)); panel.check_display(b,'Fb 120 MO')
     panel.button(b,7,True); panel.button(b,7,False); panel.button(b,7,True); panel.button(b,7,False)
-    b.call(0x2059D0,(3,64,0,0))                               # DELAY
+    b.call(0x2059D0,(3,42,0,0))                               # DELAY (1.30: 4 types)
     panel.button(b,6,True); panel.button(b,6,False); panel.button(b,6,True); panel.button(b,6,False)
     b.call(0x2059D0,(3,127,0,0)); panel.check_display(b,'Fb 100 MO')
     res['fb_max'] = {'LOFI':120,'DELAY':100}

@@ -59,9 +59,52 @@ stable:
     b.w ext_load          @ 0x20A0  1.28 program load: STROMBOLI block (BL at 0x0020E490)
     b.w ext_save          @ 0x20A4  1.28 program save: STROMBOLI block (BL at 0x0020EF36)
     b.w ext_sysex         @ 0x20A8  1.28 Korg program SysEx received: default block (BL at 0x0020F346)
+    b.w fx_reset_s        @ (0x2001655C) 1.30 effect reset, called by the ITCM fx_reset
 
 sram_unused:
     bx lr
+
+/* 1.30: buffer cleared, start the requested effect from silence (moved
+ * from the ITCM; r4 is saved by the caller). */
+fx_reset_s:
+    push {r4, lr}
+    movw r4, #0x3F80
+    ldr r12, =fx_req_key
+    blx r12
+    strb r0, [r4, #1]
+    movs r2, #0
+    strb r2, [r4, #0x19]
+    strh r2, [r4, #0x1A]
+    strb r2, [r4, #7]
+    movs r1, #0x1C
+fxr_clear:
+    str r2, [r4, r1]
+    adds r1, #4
+    cmp r1, #0x58
+    blo fxr_clear
+    cmp r0, #3
+    bne fxr_delay
+    /* DLY+REV: state of its reverb, medium-long fixed tail */
+    ldr r1, =0x2001AFE0
+    movs r3, #0x58
+fxr_p2:
+    subs r3, #4
+    str r2, [r1, r3]
+    bne fxr_p2
+    movs r2, #64
+    strb r2, [r1, #5]
+    movs r2, #60
+    strb r2, [r1, #6]
+fxr_delay:
+    cbz r0, fxr_done
+    ldr r12, =fx_samples
+    blx r12
+    lsls r0, r0, #12
+    str r0, [r4, #0x28]
+    str r0, [r4, #0x44]
+fxr_done:
+    pop {r4, pc}
+    .ltorg
 
 
 /* ---------------------------------------------------------------- */
@@ -1184,7 +1227,7 @@ adc_tonic:
  * 0..127 (LIBERO). Fb: feedback 0..100. */
 adc_fx:
     cmp r5, #21
-    bhs adc_filter
+    bhs adc_render
     cmp r5, #18
     bhs adc_multi
     cmp r5, #17
@@ -1199,7 +1242,7 @@ adc_fx:
     cmp r5, #8
     beq adc_dt
     bhi adc_fb
-    movs r1, #2
+    movs r1, #3                   @ 1.30: + DLY+REV
     bl adc_map
     strb r0, [r6]
     /* the effect type is saved in the pattern (PRB3, steps 13-14) */
@@ -1722,6 +1765,268 @@ pw_out:
     mov r0, r5
     pop {r1, r4, r5, pc}
 
+/* 1.30 STROMBOLI SysEx (editor): the blocks the Korg dumps do not carry.
+ *   F0 7D 53 54 01 cmd type num [data packed 7-in-8 as Korg] F7
+ *   cmd 1 = data, 2 = request (the volca answers with cmd 1)
+ *   type 0 = program block of slot num (0..63), 1 = block of the program in
+ *   use, 2 = pattern block of slot num (0..15), 3 = block of the pattern in
+ *   use. Blocks with a wrong mark, version or check are ignored.
+ * Every received MIDI byte (b.w at 0x200146EC, r0 port, r1 byte) passes here
+ * first, then goes on to the Korg parser. */
+.equ SX_MAX, 72
+sx_rx:
+    push {r0, r1, r2, lr}
+    bl sx_byte
+    pop {r0, r1, r2, lr}
+    cmp r0, #2
+    push {r4, r5, r6, lr}
+    ldr r12, =0x200146F1
+    bx r12
+
+sx_byte:
+    adr r3, sx_len
+    ldrb r2, [r3]
+    cmp r1, #0xF0
+    bne sxb_not_start
+    movs r2, #1
+    strb r2, [r3]
+    bx lr
+sxb_not_start:
+    cmp r1, #0xF8
+    it hs
+    bxhs lr                       @ realtime: ignore
+    cbz r2, sxb_out               @ not inside a SysEx
+    cmp r1, #0xF7
+    beq sxb_end
+    cmp r1, #0x80
+    bhs sxb_abort
+    cmp r2, #(SX_MAX+1)
+    bhs sxb_abort
+    adr r0, sx_buf
+    add r0, r0, r2
+    strb r1, [r0, #-1]
+    adds r2, #1
+    strb r2, [r3]
+sxb_out:
+    bx lr
+sxb_abort:
+    movs r2, #0
+    strb r2, [r3]
+    bx lr
+sxb_end:
+    movs r1, #0
+    strb r1, [r3]
+    subs r0, r2, #1               @ bytes after F0
+    b sx_message
+
+/* r0 = bytes in sx_buf */
+sx_message:
+    push {r4, r5, r6, r7, lr}
+    sub sp, sp, #64
+    mov r7, r0
+    cmp r7, #7
+    blo sxm_out
+    adr r4, sx_buf
+    ldr r0, [r4]
+    ldr r1, =0x0154537D           @ 7D 'S' 'T' version 1
+    cmp r0, r1
+    bne sxm_out
+    ldrb r5, [r4, #5]             @ type
+    ldrb r6, [r4, #6]             @ num
+    cmp r5, #3
+    bhi sxm_out
+    ldrb r0, [r4, #4]
+    cmp r0, #2
+    beq sxm_request
+    cmp r0, #1
+    bne sxm_out
+    /* data: unpack the bytes after num into sp */
+    add r0, r4, #7
+    sub r1, r7, #7
+    mov r2, sp
+    bl sx_unpack                  @ r0 = raw bytes
+    cmp r5, #2
+    bhs sxm_pat
+    cmp r0, #EXT_N
+    blo sxm_out
+    mov r0, sp
+    bl ext_valid
+    bne sxm_out
+    cmp r5, #1
+    beq sxm_prog_live
+    cmp r6, #64
+    bhs sxm_out
+    movs r0, #EXT_N
+    ldr r1, =ext_bank
+    mla r0, r6, r0, r1
+    mov r1, sp
+    movs r2, #EXT_N
+    bl ext_copy
+    ldr r1, =JOURNAL+2
+    lsrs r0, r6, #4
+    movs r2, #1
+    strb r2, [r1, r0, lsl #3]
+    ldr r0, =0x20002A08
+    ldrb r0, [r0]
+    cmp r0, r6
+    bne sxm_out
+sxm_prog_live:
+    ldr r0, =ext_live
+    mov r1, sp
+    movs r2, #EXT_N
+    bl ext_copy
+    bl ext_apply
+    b sxm_out
+sxm_pat:
+    cmp r0, #PAT_N
+    blo sxm_out
+    mov r0, sp
+    bl pat_valid
+    bne sxm_out
+    cmp r5, #3
+    beq sxm_pat_live
+    cmp r6, #16
+    bhs sxm_out
+    mov r0, r6
+    bl pat_bank_of
+    mov r1, sp
+    movs r2, #PAT_N
+    bl ext_copy
+    ldr r1, =JOURNAL+0x22
+    movs r2, #1
+    strb r2, [r1, r6, lsl #3]
+    ldr r0, =0x2000319E
+    ldrb r0, [r0]
+    cmp r0, r6
+    bne sxm_out
+sxm_pat_live:
+    ldr r0, =pat_live
+    mov r1, sp
+    movs r2, #PAT_N
+    bl ext_copy
+    bl pat_apply
+    b sxm_out
+sxm_request:
+    mov r0, r5
+    mov r1, r6
+    bl sx_send
+sxm_out:
+    add sp, sp, #64
+    pop {r4, r5, r6, r7, pc}
+
+/* r0 = packed bytes, r1 = count, r2 = destination -> r0 = raw bytes
+ * (Korg: a byte with the high bits, then up to 7 bytes) */
+sx_unpack:
+    push {r4, r5, r6, lr}
+    mov r6, r2
+    add r1, r0, r1
+sxu_group:
+    cmp r0, r1
+    bhs sxu_done
+    ldrb r4, [r0], #1
+    movs r5, #0
+sxu_byte:
+    cmp r0, r1
+    bhs sxu_done
+    cmp r5, #7
+    bhs sxu_group
+    ldrb r3, [r0], #1
+    lsr r12, r4, r5
+    and r12, r12, #1
+    orr r3, r3, r12, lsl #7
+    strb r3, [r2], #1
+    adds r5, #1
+    b sxu_byte
+sxu_done:
+    sub r0, r2, r6
+    pop {r4, r5, r6, pc}
+
+/* answer a request: r0 = type, r1 = num. Header now byte by byte (as Korg
+ * sends its headers), the block through the Korg dump pump (TX state
+ * 0x20002E60, data buffer 0x2001D126, packed, F7 at the end). Busy = drop. */
+sx_send:
+    push {r4, r5, r6, r7, lr}
+    mov r5, r0
+    mov r6, r1
+    ldr r7, =0x20002E60
+    ldrb r0, [r7, #0x14]
+    tst r0, #0x10
+    bne sxs_out
+    ldrh r0, [r7, #6]
+    cmp r0, #0
+    bne sxs_out
+    /* source block and length */
+    cmp r5, #1
+    beq sxs_prog_live
+    cmp r5, #2
+    beq sxs_pat
+    cmp r5, #3
+    beq sxs_pat_live
+    cmp r6, #64
+    bhs sxs_out
+    movs r0, #EXT_N
+    ldr r1, =ext_bank
+    mla r4, r6, r0, r1
+    b sxs_prog
+sxs_prog_live:
+    ldr r4, =ext_live
+    mov r0, r4
+    bl ext_check
+    strb r0, [r4, #47]
+sxs_prog:
+    movs r2, #EXT_N
+    b sxs_go
+sxs_pat:
+    cmp r6, #16
+    bhs sxs_out
+    mov r0, r6
+    bl pat_bank_of
+    mov r4, r0
+    movs r2, #PAT_N
+    b sxs_go
+sxs_pat_live:
+    ldr r4, =pat_live
+    mov r0, r4
+    bl pat_check
+    strb r0, [r4, #(PAT_N-1)]
+    movs r2, #PAT_N
+sxs_go:
+    push {r2}
+    ldr r0, =0x2001D126
+    mov r1, r4
+    bl ext_copy
+    /* header */
+    adr r4, sx_header
+    strb r5, [r4, #6]
+    strb r6, [r4, #7]
+    movs r5, #0
+sxs_head:
+    ldrb r1, [r4, r5]
+    movs r0, #1
+    ldr r12, =0x20015379
+    blx r12
+    adds r5, #1
+    cmp r5, #8
+    blo sxs_head
+    pop {r1}
+    movs r0, #0
+    movs r2, #1
+    ldr r12, =0x20013DF5
+    blx r12
+    ldrb r0, [r7, #0x14]
+    orr r0, r0, #0x10
+    strb r0, [r7, #0x14]
+sxs_out:
+    pop {r4, r5, r6, r7, pc}
+    .ltorg
+sx_header:
+    .byte 0xF0, 0x7D, 0x53, 0x54, 0x01, 0x01, 0, 0
+sx_len:
+    .byte 0, 0, 0, 0
+sx_buf:
+    .space SX_MAX+4
+    .align 2
+
 /* 1.29 ALGORITHM knob with notes sounding: Korg sets the kernel of the 6
  * voices again (BL at 0x20014B10 in place of 0x20015190, r0 = algorithm,
  * r4 = voice). In VA the voice keeps va_simple and only takes the new
@@ -1844,7 +2149,12 @@ rot_go:
     blx r12
     cbz r0, rot_on
     ldrb r0, [r4]
-    cmp r0, #2
+    movw r1, #0x3F80
+    cmp r4, r1
+    ite eq
+    moveq r1, #3                  @ 1.30 FX: + DLY+REV
+    movne r1, #2
+    cmp r0, r1
     bhs rot_off
     adds r0, #1
     strb r0, [r4]
@@ -1875,7 +2185,7 @@ pat_map:
 rot_mod_text:
     .ascii "MOD   OFFCHORUS   PHASER   TREMOLO  "
 rot_fx_text:
-    .ascii "FX    OFFREVERB   DELAY    LOFI     "
+    .ascii "FX    OFFREVERB   DELAY    LOFI     DLY REV  "
     .align 2
 
 /* Filter motion. r0 = 1 cutoff / 3 resonance, r1 = value: while the
@@ -2207,7 +2517,7 @@ render_tn:
 /* FX "FX DELAY ", dt "dt 1-8.  " / "dt  250ms", Fb "Fb 050 PP" */
 render_fx:
     cmp r5, #21
-    bhs render_filter
+    bhs render_out
     cmp r5, #18
     bhs render_multi
     cmp r5, #17
@@ -2227,12 +2537,10 @@ render_fx:
     movs r0, #88
     strb r0, [r4, #1]
     ldrb r0, [r6]
-    cmp r0, #3
+    cmp r0, #4
     it hs
     movhs r0, #0
-    add r0, r0, r0, lsl #2
-    movw r1, #0x1940
-    add r0, r1
+    bl fx_name
     adds r1, r4, #3
     movs r2, #5
     bl copy_text
@@ -4266,6 +4574,20 @@ fx_toggle:
     bl show_text
     pop {r4, pc}
 
+/* r0 = FX type 0..3 -> r0 = its 5-character name */
+fx_name:
+    cmp r0, #3
+    beq fxn_combo
+    add r0, r0, r0, lsl #2
+    movw r1, #0x1940
+    add r0, r1
+    bx lr
+fxn_combo:
+    adr r0, fx_name_combo
+    bx lr
+fx_name_combo:
+    .ascii "DLREV"
+    .align 1
 /* r1 = native text buffer: "REVRB nnn" -> "DELAY nnn" / "LOFI  nnn". */
 fx_label:
     ldr r2, [r1]
@@ -4275,7 +4597,7 @@ fx_label:
     movw r12, #0x3F80
     ldrb r0, [r12]
     cbz r0, fx_label_done
-    cmp r0, #3
+    cmp r0, #4
     bhs fx_label_done
     ldr r2, [r1]
     ldr r3, =0x52564552
@@ -4284,9 +4606,9 @@ fx_label:
     ldrb r2, [r1, #4]
     cmp r2, #66
     bne fx_label_done
-    add r0, r0, r0, lsl #2
-    movw r2, #0x1940
-    add r0, r2
+    push {r1, lr}
+    bl fx_name
+    pop {r1, lr}
     movs r2, #5
     b copy_text
 fx_label_done:
@@ -6393,154 +6715,7 @@ filt_text:
     .align 2
     .ltorg
 
-/* r0 = selected key, r5 = mode 21 FL / 22 LF: r0 = first character, r1 =
- * maximum, r2 = item 0..15, r3 = address of the setting. */
-filt_sel:
-    movw r3, #FILT
-    cmp r5, #21
-    bne fsl_lfo
-    cmp r0, #9
-    it hi
-    movhi r0, #0
-    mov r2, r0
-    add r3, r3, r0
-    movs r0, #70
-    b fsl_max
-fsl_lfo:
-    movs r1, #0
-    cmp r0, #8
-    blo fsl_one
-    movs r1, #1
-    subs r0, #8
-fsl_one:
-    cmp r0, #4
-    it hi
-    movhi r0, #0
-    add r3, r3, r1, lsl #3
-    adds r3, #0x10
-    add r2, r0, #10
-    cmp r0, #1
-    bne fsl_rest
-    ldrb r12, [r3, #4]
-    cmp r12, #0
-    beq fsl_rest
-    movs r2, #15
-    adds r3, #5
-    b fsl_char
-fsl_rest:
-    add r3, r3, r0
-fsl_char:
-    add r0, r1, #49
-    cmp r2, #13
-    bne fsl_max
-    cbz r1, fsl_max
-    movs r1, #4
-    bx lr
-fsl_max:
-    adr r1, filt_max
-    ldrb r1, [r1, r2]
-    bx lr
-
-/* FL LF: the selected key is the setting, the slider its value */
-adc_filter:
-    mov r6, r0
-    movw r12, #0x3F00
-    ldrb r0, [r12, #1]
-    bl filt_sel
-    mov r0, r6
-    mov r6, r3
-    bl adc_map
-    strb r0, [r6]
-    bl filt_flags
-    b adc_render
-
-/* "FTy LP"  "FCu 064"  "FEA  12" / "FEA -12"  "1WA SIN"  "1rA 064"  "1rA S04"
- * "2dS XF"  "1Sy ON" */
-render_filter:
-    ldrb r0, [r7, #1]
-    bl filt_sel
-    strb r0, [r4]
-    adr r1, filt_names
-    add r1, r1, r2, lsl #1
-    ldrb r0, [r1]
-    strb r0, [r4, #1]
-    ldrb r0, [r1, #1]
-    strb r0, [r4, #2]
-    ldrb r7, [r3]
-    adr r1, filt_kinds
-    ldrb r0, [r1, r2]
-    tbb [pc, r0]
-rf_table:
-    .byte (rf_num - rf_table) / 2
-    .byte (rf_type - rf_table) / 2
-    .byte (rf_signed - rf_table) / 2
-    .byte (rf_wave - rf_table) / 2
-    .byte (rf_dest - rf_table) / 2
-    .byte (rf_div - rf_table) / 2
-    .byte (rf_onoff - rf_table) / 2
-    .align 1
-rf_num:
-    mov r0, r7
-    adds r1, r4, #4
-    bl put3
-    b render_out
-rf_type:
-    adr r0, filt_types
-    b rf_text
-rf_wave:
-    adr r0, filt_waves
-    b rf_text
-rf_dest:
-    adr r0, filt_dests
-    b rf_text
-rf_onoff:
-    adr r0, filt_onoff
-rf_text:
-    add r7, r7, r7, lsl #1
-    add r0, r0, r7
-    adds r1, r4, #4
-    movs r2, #3
-    bl copy_text
-    b render_out
-rf_signed:
-    subs r0, r7, #63
-    mov r1, #32
-    beq rf_sign
-    bpl rf_sign
-    mov r1, #45
-    rsbs r0, r0, #0
-rf_sign:
-    strb r1, [r4, #4]
-    adds r1, r4, #5
-    bl put2
-    b render_out
-rf_div:
-    mov r0, #83
-    strb r0, [r4, #4]
-    movs r0, #1
-    lsls r0, r7
-    adds r1, r4, #5
-    bl put2
-    b render_out
-    .align 2
-/* items: 0 Ty 1 Cu 2 rE 3 EA 4 At 5 dE 6 SU 7 rL 8 tr 9 vE, LFO 10 WA
- * 11 rA 12 dP 13 dS 14 Sy 15 rA (sync division) */
-filt_names:
-    .ascii "TyCurEEAAtdESUrLtrvEWArAdPdSSyrA"
-filt_kinds:
-    .byte 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3, 0, 0, 4, 6, 5
-filt_max:
-    .byte 3, 127, 127, 126, 127, 127, 127, 127, 100, 127, 5, 127, 127, 3, 1, 6
-filt_types:
-    .ascii "OFFLP bP HP "
-filt_waves:
-    .ascii "SINTRISAuSAdSQRS-H"
-filt_dests:
-    .ascii "Cu rE AM XF L1 "
-filt_onoff:
-    .ascii "OFFON "
-    .align 2
-    .ltorg
+/* 1.30: the FL / LF page code (unreachable since 1.29) was removed. */
 
 /* 1.26 FILTER tables (generated, see docs/NOTE_TECNICHE_1_26.md).
  * filt_g: g = tan(pi fc / fs), Q26, for the notes 0..136 (fc = 440 x

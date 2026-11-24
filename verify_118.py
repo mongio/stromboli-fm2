@@ -25,7 +25,7 @@ BUF_BYTES = 49152
 IO = 0x20000038            # the ISR's effect io pair (state 0x20000010 + 0x28)
 ENTRY = 0x2059             # fx_audio through the jump table
 DIV_K = [3,4,6,8,9,12,16,18,24]
-FX_NAMES = ['REVRB','DELAY','LOFI ']
+FX_NAMES = ['REVRB','DELAY','LOFI ','DLREV']
 DIV_NAMES = ['1-32 ','1-24 ','1-16 ','1-12 ','3-32 ','1-8  ','1-6  ','3-16 ','1-4  ']
 
 
@@ -321,10 +321,12 @@ def verify_times(original,patched):
 
 
 def verify_reverb_unchanged(original,patched):
-    """Reverb selected (power-on default): ISR output identical to 1.17."""
+    """Reverb selected (power-on default) and off: ISR output identical to 1.17.
+    1.30: the reverb itself is new (v130/reverb), so only the path with the
+    reverb off is compared."""
     old = original                   # 1.13-1.17 never changed the audio path
     shas = []
-    for chorus,reverb,level in ((0,1,127),(1,1,96),(1,0,96),(0,1,40)):
+    for chorus,reverb,level in ((0,0,127),(1,0,96),(1,0,40),(0,0,40)):
         outs = []
         for img in (old,patched):
             a = audio_machine(img)
@@ -550,11 +552,11 @@ def verify_panel_pages(original,patched):
     seen = set()
     for v in range(128):
         a.call(0x2059D0,(3,v,0,0))
-        want = (v*2+63)//127; seen.add(want)
+        want = (v*3+63)//127; seen.add(want)      # 1.30: 4 types (DLY+REV)
         need(a.data(FX,1)[0] == want,'FX slider wrong')
         panel.check_display(a,'FX '+FX_NAMES[want]+' ')
-    need(seen == {0,1,2},'Not every effect reachable')
-    a.call(0x2059D0,(3,64,0,0))                 # DELAY
+    need(seen == {0,1,2,3},'Not every effect reachable')
+    a.call(0x2059D0,(3,42,0,0))                 # DELAY
     # dt, SYNC: divisions
     panel.button(a,6,True); panel.button(a,6,False)
     panel.check_display(a,'dt 3-16  ')
@@ -590,7 +592,7 @@ def verify_panel_pages(original,patched):
     # LIBERO in ping-pong and LOFI: the maximum follows the layout
     key(a,15)
     panel.button(a,7,True); panel.button(a,7,False); panel.button(a,7,True); panel.button(a,7,False)
-    a.call(0x2059D0,(3,127,0,0))                # FX -> LOFI
+    a.call(0x2059D0,(3,90,0,0))                 # FX -> LOFI (1.30: 4 types)
     panel.button(a,6,True); panel.button(a,6,False); key(a,15)  # dt LIBERO? (was SYNC) -> LIBERO
     a.call(0x2059D0,(3,127,0,0))
     panel.check_display(a,f'dt {samples({"sync":0,"free":127},6)//25:4d}ms')
@@ -620,7 +622,7 @@ def verify_func4_and_label(original,patched):
     a = panel.machine(patched)
     res = []
     # 1.29: FUNC + 4 rotates OFF -> REVERB -> DELAY -> LOFI -> OFF
-    for want_on,want_t,msg in ((1,0,'REVERB   '),(1,1,'DELAY    '),(1,2,'LOFI     '),(0,0,'FX    OFF')):
+    for want_on,want_t,msg in ((1,0,'REVERB   '),(1,1,'DELAY    '),(1,2,'LOFI     '),(1,3,'DLY REV  '),(0,0,'FX    OFF')):
         n = len(a.texts); func4(a)
         need(a.data(0x20000011,1)[0] == want_on and a.data(FX,1)[0] == want_t and msg in a.texts[n:],
              'FUNC+4 rotation: %s' % a.texts[n:])

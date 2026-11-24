@@ -1,4 +1,4 @@
-"""Build the experimental 1.29 payload from the exact original Korg 1.12.
+"""Build the experimental 1.30 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','BETA 1.29',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','BETA 1.30',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -225,7 +225,8 @@ def seqx_state():
 
 
 SRAM_BLOB = 0x200164B0         # 1.22: non-audio code (ff13 section FF padding)
-SRAM_LIMIT = 0x2001B040         # 1.29: then the blocks of the patterns, 1.28: of the programs
+SRAM_LIMIT = 0x2001AFE0         # 1.30: then PLATE2 (DLY+REV reverb state, 0x2001AFE0..0x2001B038), then the pattern blocks
+SRAM_LIMIT_129 = 0x2001B040         # 1.29: then the blocks of the patterns, 1.28: of the programs
 PAT_LIVE = 0x2001B040           # 1.29 block of the pattern in use (52 bytes)
 PAT_BANK = 0x2001B074           # 1.29 blocks of the 16 patterns (16 x 52 = 0x2001B3B4)
 PAT_DEFAULT = bytes([0x50,1, 0,1,7,64,50, 0,0,1,4,55,50,0,1, 0x80]+[0]*35+[0xE0])
@@ -506,6 +507,7 @@ def build():
         (0x23254,struct.pack('<I',0x20A225),struct.pack('<I',SRAM_SYMBOLS['pm_clear']|1)),
         (0x20014AC8+SRAM_TO_LOGICAL,thumb_bl(0x20014AC8,0x200134EC),thumb_bl(0x20014AC8,SRAM_SYMBOLS['pat_sysex'])),
         (0x20014B10+SRAM_TO_LOGICAL,thumb_bl(0x20014B10,0x20015190),thumb_bl(0x20014B10,SRAM_SYMBOLS['alg_kernel'])),
+        (0x200146EC+SRAM_TO_LOGICAL,bytes.fromhex('022870b5'),hook_branch(0x200146EC,SRAM_SYMBOLS['sx_rx'],4)),
         (0x20014F74+SRAM_TO_LOGICAL,struct.pack('<I',0x2058D7),struct.pack('<I',SRAM_SYMBOLS['led_filter']|1))]+[
         # 1.20: effect type from the pattern at every pattern load
         (site-0x200000,thumb_bl(site,0x208900),thumb_bl(site,F(7)))
@@ -570,7 +572,7 @@ def build():
         raise ValueError('Unexpected image changes')
     out = BASE/'build'; out.mkdir(exist_ok=True)
     (out/'fm2_129_code_ARM.bin').write_bytes(code)
-    (out/'candidate_logical_1_29_BETA.bin').write_bytes(patched)
+    (out/'candidate_logical_1_30_BETA.bin').write_bytes(patched)
     listing = '\n'.join(f'{i.address:08X}  {i.bytes.hex(" "):12}  {i.mnemonic:8} {i.op_str}'
                         for i in md.disasm(code,CODE_ADDRESS))
     (out/'fm2_129_code.asm').write_text(listing+'\n')

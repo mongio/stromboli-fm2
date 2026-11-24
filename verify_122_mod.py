@@ -444,7 +444,7 @@ def verify_pattern_types(original,patched):
     b.call(0x2059D0,(3,127,0,0)); panel.check_display(b,'TREMOLO  ')
     for _ in range(3): panel.button(b,6,True); panel.button(b,6,False)
     panel.check_display(b,'FX REVRB ')
-    b.call(0x2059D0,(3,64,0,0)); panel.check_display(b,'FX DELAY ')
+    b.call(0x2059D0,(3,42,0,0)); panel.check_display(b,'FX DELAY ')     # 1.30: 4 types
     need(bits() == 0,'Pages wrote the PRB3 bits: '+str(bits()))
     blk = b.data(build_patch.PAT_LIVE,52)
     need(blk[2] == 1 and blk[7] == 2,'Pages did not write the pattern block')

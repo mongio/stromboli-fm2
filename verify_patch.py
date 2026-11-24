@@ -34,6 +34,9 @@ def core_snapshot(a):
     for v in range(6):
         for k in range(6):
             o=0x40BC+v*624+0x90+k*0x50+0x14;ram[o:o+4]=bytes(4)
+    # 1.30: the Korg reverb (state 0x20001A54) no longer runs, and its wet
+    # pair (0x20000038) comes from the new reverb
+    ram[0x1A54:0x1B40]=bytes(0xEC); ram[0x38:0x40]=bytes(8)
     return (bytes(ram),a.data(0x2000590C,16),
             a.data(native.PATTERN,1920),a.data(0x2001D08C,32))
 
@@ -267,7 +270,7 @@ def verify_audio_differential_mixed(original,patched):
         for step in range(16):native.set_step(machine,step,[36+step,43+step,48+step,52+step,55+step,60+step],160)
         configure(machine,profile)
         machine.call(0x20EA70,(90,));machine.call(0x2045F4,(1,))
-        machine.call(0x20EA84,(80,));machine.call(0x20453C,(1,))
+        machine.call(0x20EA84,(80,));machine.call(0x20453C,(0,))
         machine.put32(0x20000028,0x7FFFFFFF);machine.put32(0x2000002C,0x7FFFFFFF)
     raw=bytearray(); cases=[]
     for tick in range(64):
@@ -307,7 +310,7 @@ def verify_native_image_transport(original,patched,header):
     cpu=verify_application_initialization(patched,prepared_arm=a)
     blob=(BASE/'build/fm2_129_code_ARM.bin').read_bytes()
     need(bytes(a.u.mem_read(CODE_ADDRESS,len(blob)))==blob,
-         'Native boot did not load the exact 1.29 code')
+         'Native boot did not load the exact 1.30 code')
     need(bytes(a.u.mem_read(0x3E00,0x100))==patched[0x13E00:0x13F00],'Native boot did not load text tables')
     need(bytes(a.u.mem_read(0x3F00,0x80))==patched[0x13F00:0x13F80],'State not initialized by native boot')
     need(bytes(a.u.mem_read(0x3F80,0x80))==patched[0x13F80:0x14000],'Delay state not initialized by native boot')
@@ -343,7 +346,7 @@ def verify_native_image_transport(original,patched,header):
 def main(include_transport=True):
     from verify_panel import TASKS as panel_tasks
     original,patched,code,manifest,header=build()
-    report={'firmware':'volca FM2 original 1.12 + experimental 1.29 beta (probability, conditions, commands, scale, HOLD, arpeggio modes and MIDI out, musical scales, humanize, random octave, delay alternative to the reverb, free chain with recording (CR), FUNC during a chain, pattern copy, REC FISSO, Program Change in, effect type saved in the pattern, phaser and tremolo, tape LOFI, play direction, note mutation, ratchet, microtiming, swing, three parts, per-voice filter and LFOs, FM operator waveforms in the EDIT, simple VA engine, filter per part saved in the program, effects and filter motion saved in the pattern, effect rotation)',
+    report={'firmware':'volca FM2 original 1.12 + experimental 1.30 beta (probability, conditions, commands, scale, HOLD, arpeggio modes and MIDI out, musical scales, humanize, random octave, delay alternative to the reverb, free chain with recording (CR), FUNC during a chain, pattern copy, REC FISSO, Program Change in, effect type saved in the pattern, phaser and tremolo, tape LOFI, play direction, note mutation, ratchet, microtiming, swing, three parts, per-voice filter and LFOs, FM operator waveforms in the EDIT, simple VA engine, filter per part saved in the program, effects and filter motion saved in the pattern, effect rotation; 1.30 lush reverb and STROMBOLI SysEx)',
             'date':'2026-11-08','patched_logical_sha256':manifest['patched_logical_sha256'],
             'physical_hardware_tested':False,'groups':{}}
     tasks=[('threshold_matrix',lambda:verify_thresholds(original,patched)),

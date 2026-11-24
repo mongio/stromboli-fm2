@@ -1,4 +1,4 @@
-# STROMBOLI 1.29 — user guide
+# STROMBOLI 1.30 — user guide
 
 Beta firmware patch for the Korg volca fm2 (second generation, with MIDI OUT), applied to the official firmware 1.12.
 Independent and unofficial: not a Korg release. 1.21 and 1.22 are tested on a real volca fm2 (November 2026); 1.23
@@ -6,7 +6,9 @@ Independent and unofficial: not a Korg release. 1.21 and 1.22 are tested on a re
 microtiming and swing, dirtier LOFI, page order) in the emulator (`verify_release.py`) and on a real volca fm2. 1.25
 (three parts: split and layer), 1.26 (per-voice filter and LFOs), 1.27 (FM operator waveforms) and 1.28 (extended EDIT, VA
 engine) and 1.29 (simple VA, Korg-style EDIT labels, effects and filter motion saved in the pattern, FUNC + 3 / 4
-effect rotation, filter per part) are tested in the emulator only.
+effect rotation, filter per part) and 1.30 (lush plate reverb: Fb = tail length, dt in LIBERO = damping; STROMBOLI SysEx for
+editors, see `docs/SYSEX_STROMBOLI.md`; DLY REV, a fourth FUNC + 4 choice: dirty 8-bit echo up to 640 ms into the
+reverb, dt = echo time, Fb = repeats) are tested in the emulator only.
 
 > **Only for the volca fm2** (second generation, 2022: 6 voices, MIDI IN and OUT on 3.5 mm TRS minijacks). Not for the
 > first volca fm (2016: 3 voices, MIDI IN only, 5-pin DIN): different firmware, do not install it there.
@@ -24,9 +26,9 @@ The panel shows Italian words in a few places; a glossary is at the end.
 4. On a Mac: turn on Do Not Disturb, turn off sound effects, use QuickTime Player, volume high. Cable from the
    headphone output to SYNC IN.
 5. Power on while holding **FUNC + PLAY**: the display shows `uPdatE`.
-6. Play `01_INSTALLA_FM2_1_29_BETA.wav`: `SYS_000` … `SYS_100`, then `End`.
+6. Play `01_INSTALLA_FM2_1_30_BETA.wav`: `SYS_000` … `SYS_100`, then `End`.
 7. Powering on with REC shows version **1.11**: this is intended (it lets the official Korg 1.12 updater always
-   install over the beta). To see the beta version: FUNC + EDIT, OCTAVE + twice (mode GL), key 16: `BETA 1.29`.
+   install over the beta). To see the beta version: FUNC + EDIT, OCTAVE + twice (mode GL), key 16: `BETA 1.30`.
 
 If `Err_xxxx` appears, start again from step 5, checking volume and notifications.
 
