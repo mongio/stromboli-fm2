@@ -295,7 +295,7 @@ def verify_commands(original,patched):
         key(m,k)
         need(m.data(native.PATTERN,1920) == before,'Keys 9-15 changed the pattern')
     panel.check_display(m,'RESET ALL')
-    key(m,15); panel.check_display(m,'BETA 1.30')
+    key(m,15); panel.check_display(m,'STRM 1.30')
     need(m.data(native.PATTERN,1920) == before,'Key 16 changed the pattern')
     # Mode change clears the message.
     press(m,7); press(m,7); panel.check_display(m,'05 P100  ')

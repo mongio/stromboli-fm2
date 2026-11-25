@@ -1,4 +1,4 @@
-VOLCA FM2 1.30 BETA — COSE DA PROVARE
+VOLCA FM2 1.30 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
@@ -7,6 +7,16 @@ INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
 GL, tasto 16 = "BETA 1.30":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+MOTORE Pd (1.30)
+EDIT, pagina A, EnGn su Pd: "A EnGn Pd":
+OP1 WAvE: SA Sq PU rE; con OP4 a livello 0 è una sinusoide, alzandolo (e col suo inviluppo) la forma si apre:
+rE: suono risonante "alla CZ" che si apre con OP4:
+Girando ALGORITHM mentre suono in Pd: nessun blocco, resta Pd:
+Pd con tutto acceso, phaser e riverbero, accordi pieni: nessun blocco né crepitio:
+
+LED (1.30)
+FUNC + EDIT: il LED di EDIT è acceso fisso finché sono nelle pagine, si spegne uscendo:
 
 RIVERBERO NUOVO (1.30)
 FUNC + 4 su REVERB, livello con FUNC + manopola 9: coda ampia, morbida, stereo:

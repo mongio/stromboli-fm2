@@ -18,15 +18,15 @@ repeats, live chain capture, recording while a chain plays).
 > [LICENSING.md](LICENSING.md)); you can also build them yourself from the official Korg updater. Going back is always
 > possible with the official Korg 1.12 updater. Use at your own risk.
 
-Version **1.30 beta** (lush plate reverb, DLY REV echo into the reverb, STROMBOLI SysEx for editors; 1.29: three parts: split and layer; per-voice filter and LFOs; FM operator waveforms; simple VA
+Version **1.30** (lush plate reverb, DLY REV echo into the reverb, STROMBOLI SysEx for editors; 1.29: three parts: split and layer; per-voice filter and LFOs; FM operator waveforms; simple VA
 engine; Korg-style EDIT; effects and filter motion saved in the pattern; FUNC + 3 / 4 effect rotation), tested in the
 emulator only. 1.24 is the last version tested on a real volca fm2.
 
 ## Download and install
 
 1. **Back up** your patterns and programs via SysEx (Korg librarian or any SysEx tool).
-2. Download the **`FM2_1_30_BETA` ZIP** from the [latest release](https://github.com/mongio/stromboli-fm2/releases/latest) and unzip it. Inside:
-   - `01_INSTALLA_FM2_1_30_BETA.wav` — installs STROMBOLI 1.30 (over the official 1.12 or any earlier STROMBOLI beta);
+2. Download the **`FM2_1_30` ZIP** from the [latest release](https://github.com/mongio/stromboli-fm2/releases/latest) and unzip it. Inside:
+   - `01_INSTALLA_FM2_1_30.wav` — installs STROMBOLI 1.30 (over the official 1.12 or any earlier STROMBOLI beta);
    - `02_RIPRISTINA_ORIGINALE_1_12.wav` — puts back the exact original Korg 1.12;
    - `GUIDE_EN.md` (full guide), `TESTS_EN.txt` (checklist), `LEGGIMI.txt` / `PROVE.txt` (Italian),
      `SHA256SUMS.txt` and `VERIFICA_FILE` scripts to check the files, `ESITO_VERIFICHE.txt` (test report).
@@ -34,7 +34,7 @@ emulator only. 1.24 is the last version tested on a real volca fm2.
    3.5 mm cable from the headphone output to the volca's **SYNC IN** (only there: the WAVs are data, **never play
    them on speakers or headphones**). On a Mac use QuickTime Player; on Windows any player without effects.
 4. Switch the volca on **holding FUNC + PLAY**: the display shows `uPdatE`.
-5. Play `01_INSTALLA_FM2_1_30_BETA.wav`: `SYS_000` … `SYS_100`, then `End`. Switch off and on.
+5. Play `01_INSTALLA_FM2_1_30.wav`: `SYS_000` … `SYS_100`, then `End`. Switch off and on.
 6. Check: FUNC + EDIT, OCTAVE + twice (mode GL), key 16 → `BETA 1.30`. (The Korg boot screen says 1.11: intended, it
    lets the official 1.12 updater always be accepted.)
 
@@ -73,7 +73,7 @@ Requirements: Python 3.11+, LLVM 18 tools (`llvm-mc`, `llvm-objcopy`, `llvm-read
 1. Download the official **volca fm2 System Updater 1.12** from
    [Korg](https://www.korg.com/us/support/download/software/0/892/4964/) and put `volca_fm2_updater_0112.zip`,
    unchanged, in `reference/`.
-2. `python3 build_release.py` → in `dist/`: `01_INSTALLA_FM2_1_30_BETA.wav` (install),
+2. `python3 build_release.py` → in `dist/`: `01_INSTALLA_FM2_1_30.wav` (install),
    `02_RIPRISTINA_ORIGINALE_1_12.wav` (restore the exact original 1.12), `SHA256SUMS.txt` and the guides
    (`GUIDE_EN.md`, `LEGGIMI.txt`).
 3. Optional but recommended: `python3 verify_release.py` (about 10 minutes) runs the whole test suite and writes

@@ -159,7 +159,7 @@ def verify_edit_engine(original,patched):
     need(o.data(E+3,1) == b'\x26' and a.data(E+3,1) == b'\x27','Step of ALL')
     need(text(a) == 'A EnGn FM','Readout FM: '+a.texts[-1])
     need(a.call(0x20012F78,(E,)) == 0,'Getter FM')
-    a.call(0x20012A2C,(E,100))
+    a.call(0x20012A2C,(E,50))
     need(a.texts[-1] == 'A EnGn VA' and a.data(LIVE+110,1)[0] & 0x80,'Setter VA')
     need(a.call(0x20012F78,(E,)) == 1 and a.call(0x2001302C,(E,)) == 0,'Getters VA')
     a.call(0x20E864,(0,60,100))
@@ -369,6 +369,11 @@ def verify_cpu(original,patched):
             pr[:] = va(w.with_algorithm(levels(bytes(pr),on),alg,0),waves)
         return f
     allon = (1,2,3,4,5)
+    def pdprog(wave,alg):
+        def f(pr):
+            pr[:] = va(w.with_algorithm(levels(bytes(pr),allon),alg,0),[0,0,0,0,0,wave])
+            pr[110] |= 0x40
+        return f
     res = {'korg_1_12':run(original),'fm':run(patched),
            'fm_filter_lfos_phaser8_delay':run(patched,None,full,True),
            'va_2osc':run(patched,vaprog([0]*6,0,(1,2))),
@@ -377,12 +382,16 @@ def verify_cpu(original,patched):
            'va_all_saw_noise_filter_lfos_phaser8_delay':run(patched,vaprog([0,0,2,0,0,0],0,allon),full,True),
            'va_all_syncfm_filter_lfos_phaser8_reverb':run(patched,vaprog([2,2,2,2,2,2],4,allon),full,True,True),
            'va_all_syncfm_filter_lfos_phaser8_dlyrev':run(patched,vaprog([2,2,2,2,2,2],4,allon),full,True,3),
+           'pd_all_re_syncfm_filter_lfos_phaser8_delay':run(patched,pdprog(3,4),full,True),
+           'pd_all_sa_syncfm_filter_lfos_phaser8_delay':run(patched,pdprog(0,4),full,True),
+           'pd_all_re_syncfm_filter_lfos_phaser8_reverb':run(patched,pdprog(3,4),full,True,True),
            'fm_filter_lfos_chorus_dlyrev':run(patched,None,full,False,3)}
     need(res['korg_1_12']['instructions'] > 2000,'Voices not sounding')
     for k,v in res.items():
         # 1.30: the reverb case may reach the Korg reverb of 1.29 (4081), no more
         # 1.30: reverb as the 1.29 Korg reverb (4081); DLY+REV up to 4150; others 4010
-        lim = 4081 if k.endswith('reverb') else 4150 if k.endswith('dlyrev') else 4010
+        # 1.30: reverb as the 1.29 Korg reverb (4081); DLY REV and PD up to 4150; others 4010
+        lim = 4150 if k.startswith('pd_') or k.endswith('dlyrev') else 4081 if k.endswith('reverb') else 4010
         need(v['cycles_est'] <= lim,'Above the budget with margin: %s %s' % (k,v))
     return res
 
@@ -742,15 +751,21 @@ def verify_va_live(original,patched):
 
 
 def verify_edit_led(original,patched):
-    """EDIT LED lit steadily on the FUNC + EDIT pages, off outside."""
-    a = panel.machine(patched); log = []
-    a.hook(0x2058D6,lambda: log.append((a.u.reg_read(REGS[0]),a.u.reg_read(REGS[1]),a.u.reg_read(REGS[2]))))
-    panel.enter(a)
-    for k in range(6):
+    """EDIT LED (36, plane 3: what the Korg EDIT mode sets) lit on the FUNC +
+    EDIT pages while paging; cleared when leaving."""
+    def lit(img,act):
+        a = panel.machine(img); fin = {}
+        a.hook(0x20548C,lambda: fin.__setitem__((a.u.reg_read(REGS[0]),a.u.reg_read(REGS[1])),a.u.reg_read(REGS[2])))
+        act(a); return a,fin
+    _,korg = lit(original,lambda a: (panel.button(a,4,True),panel.button(a,4,False)))
+    need(korg.get((3,36)) == 1,'Korg EDIT mode does not set LED 36 plane 3: %s' % korg)
+    a,fin = lit(patched,lambda a: panel.enter(a))
+    need(fin.get((3,36)) == 1,'EDIT LED off on entering the pages')
+    for _ in range(6):
         panel.button(a,6,True); panel.button(a,6,False)
-        last = [x for x in log if x[1] == 0x20][-1]
-        need(last[0] == 3 and last[2] == 0,'EDIT LED in page: %s' % (last,))
-    return {'edit_led':'lit'}
+        need(fin.get((3,36)) == 1,'EDIT LED off while paging')
+    panel.leave(a) if hasattr(panel,'leave') else None
+    return {'edit_led':'36 plane 3 set'}
 
 
 def verify_sysex_blocks(original,patched):
@@ -861,7 +876,7 @@ def verify_dly_rev(original,patched):
             a.call(fx,(io,)); out.append(struct.unpack('<ii',a.data(io,8)))
     run(1200)
     need(a.data(0x3F81,1) == b'\3','Layout key not 3: %d' % a.data(0x3F81,1)[0])
-    need(a.data(0x2001AFE0+5,2) == bytes([64,60]),'Reverb state of DLY+REV not set')
+    need(a.data(0x20035980+5,2) == bytes([64,60]),'Reverb state of DLY REV not set')
     out.clear(); run(90000,100)
     env = [max(abs(x[0]-x[1]) for x in out[k:k+1000]) for k in range(0,90000,1000)]
     mono = [max(abs(x[0]+x[1]) for x in out[k:k+500]) for k in range(0,90000,500)]
@@ -876,6 +891,46 @@ def verify_dly_rev(original,patched):
     b = audio_panel(patched); seen = [fkey(b,4) for _ in range(5)]
     need(seen == ['REVERB   ','DELAY    ','LOFI     ','DLY REV  ','FX    OFF'],'FUNC+4: %s' % seen)
     return {'delay_ms':d//25,'echo':True,'tail':True,'rotation':seen}
+
+
+def verify_pd(original,patched):
+    """1.30 PD engine (bit 7 + bit 6 of byte 110): VA kernel, OSC1 / OSC2 with
+    CZ phase-distortion shapes; OP4 = DCW (more harmonics as it opens);
+    EDIT: EnGn Pd, WAvE names; ALGORITHM keeps the engine."""
+    def pdprog(a,wave,op4):
+        pr = bytearray(levels(va(a.data(LIVE,128),[0,0,0,0,0,wave],alg=0),[1,4] if op4 else [1]))
+        pr[110] |= 0x40
+        if op4: pr[(6-4)*17+14] = op4
+        return bytes(pr)
+    def bright(wave,op4):
+        a = audio_panel(patched)
+        a.u.mem_write(LIVE,pdprog(a,wave,op4)); a.call(0x20E864,(0,48,100))
+        m = mono(a,3000)[1000:]
+        e = sum(x*x for x in m) or 1
+        return sum((m[i]-m[i-1])**2 for i in range(1,len(m)))/e, max(abs(x) for x in m), a
+    res = {}
+    for wave,name in enumerate(['SA','Sq','PU','rE']):
+        closed,amp0,a = bright(wave,0); opened,amp1,_ = bright(wave,99)
+        need(amp0 > 0 and amp1 > 0,'PD %s silent' % name)
+        need(a.get32(ENGINE+0x90+5*0x50+0x14) == wave+6,'PD %s record %d' % (name,a.get32(ENGINE+0x90+5*0x50+0x14)))
+        need(a.get32(ENGINE) == isym('va_simple')|1,'PD %s kernel' % name)
+        need(opened > 1.5*closed,'PD %s: DCW does not brighten (%.4f -> %.4f)' % (name,closed,opened))
+        res[name] = '%.4f -> %.4f' % (closed,opened)
+    # EDIT: engine readout and getter, wave names
+    a = audio_panel(patched)
+    edit(a,6,0x27)
+    for v,want,txt in ((0,0,'A EnGn FM'),(64,1,'A EnGn VA'),(127,2,'A EnGn Pd')):
+        a.call(0x20012A2C,(E,v))
+        need(a.call(0x20012F78,(E,)) == want and text(a).replace('\x15',' ') in (txt,txt[:6]+'\x15'+txt[7:]),'EnGn %d: %r' % (v,text(a)))
+    edit(a,0,0x16); a.call(0x20012A2C,(E,127))
+    need(text(a).endswith('rE'),'OP1 Pd wave name: %r' % text(a))
+    # ALGORITHM knob keeps the Pd bit
+    for n in (60,64): a.call(0x20E864,(0,n,100))
+    for val in range(0,128,9): a.call(0x2059D0,(14,val,0,0)); mono(a,16)
+    need(a.data(LIVE+110,1)[0] & 0xC0 == 0xC0,'ALGORITHM lost the engine: %02x' % a.data(LIVE+110,1)[0])
+    need(a.get32(ENGINE) == isym('va_simple')|1,'ALGORITHM changed the PD kernel')
+    res['edit'] = 'FM / VA / Pd'
+    return res
 
 
 TASKS = [('v128/edit_native',verify_edit_native),
@@ -897,7 +952,8 @@ TASKS = [('v128/edit_native',verify_edit_native),
          ('v129/edit_led',verify_edit_led),
          ('v130/sysex_blocks',verify_sysex_blocks),
          ('v130/reverb',verify_reverb),
-         ('v130/dly_rev',verify_dly_rev)]
+         ('v130/dly_rev',verify_dly_rev),
+         ('v130/pd',verify_pd)]
 
 
 if __name__ == '__main__':

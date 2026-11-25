@@ -17,7 +17,7 @@ Operatori 1-6, dopo dEtU:
          VA: vedi sezione 2
 
 Pagina A, dopo il nome del programma:
-  EnGn   motore FM / VA
+  EnGn   motore FM / VA / Pd
   FLtr   filtro OF spento  LP passa basso  bP passa banda  HP passa alto
   CUtF   taglio                    rESo   risonanza
   EnvA   inviluppo sul taglio (sopra 50 apre, sotto 50 chiude)
@@ -46,6 +46,10 @@ Pagina A, dopo il nome del programma:
   ALGORITHM  1 MIX      2 SYNC      3 RING      4 FM (OSC2 -> OSC1)
              5 SYNC+FM  6 MIX8 (OSC2 +1 ottava)  7 RING+SUB
              8 CROSS (OSC1 -> OSC2)        9-32 si ripetono
+
+  Pd (1.30): come il VA, ma OP1 = oscillatore CZ
+       WAvE di OP1: SA dente di sega  Sq quadra  PU impulso  rE risonante
+       OP4 = DCW: il suo inviluppo apre la forma (0 = sinusoide)
 
 ================================================================
 3. EFFETTI = PATTERN (si salvano con WRITE, comuni a tutte le parti)

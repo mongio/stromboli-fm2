@@ -1,4 +1,4 @@
-VOLCA FM2 1.30 BETA — THINGS TO TEST
+VOLCA FM2 1.30 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
@@ -7,6 +7,16 @@ INSTALL
 uPdatE, SYS_000...SYS_100, End:
 GL, key 16 = "BETA 1.30":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+Pd ENGINE (1.30)
+EDIT, page A, EnGn on Pd: "A EnGn Pd":
+OP1 WAvE: SA Sq PU rE; OP4 at level 0 = sine, raising it (and its envelope) opens the shape:
+rE: CZ-like resonant sound opening with OP4:
+Turning ALGORITHM while playing in Pd: no freeze, stays Pd:
+Pd all on, phaser and reverb, full chords: no freeze or crackle:
+
+LED (1.30)
+FUNC + EDIT: the EDIT LED is lit steadily on the pages, off when leaving:
 
 NEW REVERB (1.30)
 FUNC + 4 on REVERB, level with FUNC + knob 9: wide, soft, stereo tail:

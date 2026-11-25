@@ -60,9 +60,118 @@ stable:
     b.w ext_save          @ 0x20A4  1.28 program save: STROMBOLI block (BL at 0x0020EF36)
     b.w ext_sysex         @ 0x20A8  1.28 Korg program SysEx received: default block (BL at 0x0020F346)
     b.w fx_reset_s        @ (0x2001655C) 1.30 effect reset, called by the ITCM fx_reset
+    b.w pd_osc            @ (0x20016560) 1.30 PD oscillator, called by the ITCM va_osc
 
 sram_unused:
     bx lr
+
+/* r0 = phase -> r0 = cos(2 pi phase) (Korg sine table; uses r1, r2, r4) */
+.macro PD_COS
+    add r0, r0, #0x400000
+    ldr r2, =0x20006810
+    ubfx r4, r0, #14, #10
+    add r2, r2, r4, lsl #3
+    ubfx r4, r0, #0, #14
+    ldrd r0, r2, [r2]
+    mul r2, r4, r2
+    add r0, r0, r2, asr #14
+.endm
+/* r0 = 0.5 a / b (Q24, a < b); a, b kept */
+.macro PD_SEG a, b
+    lsr r0, \a, #8
+    lsr r4, \b, #8
+    lsl r0, r0, #15
+    udiv r0, r0, r4
+    lsl r0, r0, #8
+.endm
+/* r1 = x (Q24): saw warp, knee m = 0.5 - 0.49 d -> r0 = y (Q24) */
+.macro PD_SAWWARP
+    lsr r2, sl, #8
+    movs r0, #125
+    mul r2, r2, r0
+    rsb r2, r2, #0x800000         @ m
+    cmp r1, r2
+    bhs 1f
+    PD_SEG r1, r2
+    b 2f
+1:
+    sub r1, r1, r2
+    rsb r2, r2, #0x1000000
+    PD_SEG r1, r2
+    add r0, r0, #0x800000
+2:
+.endm
+/* 1.30 PD engine (Casio CZ phase distortion), OSC1 sample.
+ * r0 = shape 5..8 (SA Sq PU rE), r5 = phase (bits 0..23), r3 = level,
+ * sl = DCW amount (OP4 envelope, 0..0x1000000) -> r0 = sample x level.
+ * Entered by ldr pc from va_osc (ITCM), returns with bx lr; uses only
+ * r0, r1, r2, r4 (the VA kernel keeps everything else). The warped phase
+ * y reads the Korg sine table as a cosine. */
+pd_osc:
+    push {r4}
+    subs r0, #5                   @ 0..4 (OSC1 waves are clamped to 4)
+    tbb [pc, r0]
+pd_tab:
+    .byte (pd_sa-pd_tab)/2, (pd_sq-pd_tab)/2, (pd_pu-pd_tab)/2, (pd_re-pd_tab)/2, (pd_re-pd_tab)/2
+    .align 1
+pd_re:
+    /* resonant: cosine at (1 + 15 d) x the pitch under a falling saw window */
+    lsr r2, sl, #8
+    rsb r2, r2, r2, lsl #4
+    add r2, r2, #0x10000
+    ubfx r1, r5, #0, #24
+    umull r0, r2, r1, r2
+    lsr r0, r0, #16
+    orr r0, r0, r2, lsl #16
+    PD_COS
+    ubfx r1, r5, #0, #24
+    rsb r1, r1, #0x1000000
+    smull r4, r2, r0, r1
+    lsr r4, r4, #24
+    orr r0, r4, r2, lsl #8
+    b pd_out
+pd_sa:
+    ubfx r1, r5, #0, #24
+    PD_SAWWARP
+    b pd_cos
+pd_sq:
+    /* each half: cosine up to the knee m = 1 - 0.98 d, then flat */
+    lsl r1, r5, #1
+    ubfx r1, r1, #0, #24          @ u
+    lsr r2, sl, #8
+    movs r0, #250
+    mul r2, r2, r0
+    rsb r2, r2, #0x1000000        @ m
+    mov r0, #0x800000
+    cmp r1, r2
+    bhs pd_sq_half
+    PD_SEG r1, r2                 @ 0.5 u / m
+pd_sq_half:
+    tst r5, #0x800000
+    it ne
+    addne r0, r0, #0x800000
+    b pd_cos
+pd_pu:
+    /* one cosine cycle squeezed before m = 1 - 0.94 d, then flat */
+    ubfx r1, r5, #0, #24
+    lsr r2, sl, #8
+    movs r0, #240
+    mul r2, r2, r0
+    rsb r2, r2, #0x1000000
+    movs r0, #0
+    cmp r1, r2
+    bhs pd_cos
+    PD_SEG r1, r2
+    lsl r0, r0, #1
+pd_cos:
+    PD_COS
+pd_out:
+    smull r1, r0, r0, r3
+    lsl r0, r0, #8
+    orr r0, r0, r1, lsr #24
+    pop {r4}
+    bx lr
+    .ltorg
 
 /* 1.30: buffer cleared, start the requested effect from silence (moved
  * from the ITCM; r4 is saved by the caller). */
@@ -85,7 +194,7 @@ fxr_clear:
     cmp r0, #3
     bne fxr_delay
     /* DLY+REV: state of its reverb, medium-long fixed tail */
-    ldr r1, =0x2001AFE0
+    ldr r1, =0x20035980
     movs r3, #0x58
 fxr_p2:
     subs r3, #4
@@ -1773,7 +1882,7 @@ pw_out:
  *   use. Blocks with a wrong mark, version or check are ignored.
  * Every received MIDI byte (b.w at 0x200146EC, r0 port, r1 byte) passes here
  * first, then goes on to the Korg parser. */
-.equ SX_MAX, 72
+.equ SX_MAX, 68
 sx_rx:
     push {r0, r1, r2, lr}
     bl sx_byte
@@ -2858,10 +2967,11 @@ render_out:
 
 leds:
     push {r4, lr}
-    /* 1.29: EDIT LED lit steadily on the pages */
+    /* 1.30: EDIT LED (bit 36 of LED plane 3, as in the Korg EDIT mode)
+     * lit steadily on the pages */
     movs r0, #3
-    movs r1, #0x20
-    movs r2, #0
+    movs r1, #36
+    movs r2, #1
     ldr r12, =0x20014F71
     blx r12
     ldr r1, =0x20002890
@@ -2916,18 +3026,21 @@ led_native:
     .align 2
     .ltorg
 
-/* 1.29: Korg LED driver veneer (literal at 0x20014F74, was 0x002058D7;
- * r0 0 off / 3 on, r1 LED, r2 blink): EDIT LED (0x20) lit steadily on
- * the FUNC + EDIT pages */
+/* Korg LED driver veneer (literal at 0x20014F74, was 0x002058D7). 1.30:
+ * r0 is the LED plane, r2 sets / clears; the EDIT LED is 36 in plane 3
+ * (1.29 used 0x20, which is the FUNC LED in plane 0). */
 led_filter:
-    cmp r1, #0x20
+    /* r0 = LED plane, r1 = LED, r2 = 0 clear / 1 set: on the pages the EDIT
+     * LED (36, plane 3) stays set */
+    cmp r1, #36
+    bne lf_go
+    cmp r0, #3
     bne lf_go
     movw r12, #0x3F00
     ldrb r3, [r12]
     cmp r3, #1
-    itt eq
-    moveq r0, #3
-    moveq r2, #0
+    it eq
+    moveq r2, #1
 lf_go:
     ldr r12, =0x002058D7
     bx r12
@@ -6838,6 +6951,10 @@ wv_va:
      * 1..5 = wave + 1 (0 = off at output level 0); the last one (OSC1)
      * always runs: the sub follows its phase */
     ldrb r0, [r5, #110]
+    tst r0, #0x40                 @ 1.30 Pd: OSC1 shapes + 5
+    ite ne
+    movne r4, #5
+    moveq r4, #0
     and r0, r0, #7
     str r0, [r7, #0x14]
     movs r0, #0
@@ -6848,8 +6965,17 @@ wv_va_loop:
     mov r0, r5
     bl wave_of
     adds r0, #1
+    sub r1, r6, #0xA0
+    cmp r7, r1
+    blo wv_va_notosc
+    cmp r0, #5                    @ OSC2, OSC1: waves 0..4
+    it hi
+    movhi r0, #5
+wv_va_notosc:
     sub r1, r6, #0x50
     cmp r7, r1
+    it eq
+    addeq r0, r0, r4              @ 1.30 Pd: OSC1 shapes + 5
     beq wv_va_put
     ldrb r1, [r5, #14]
     cmp r1, #0
@@ -6978,7 +7104,7 @@ wd_loop:
     /* 1.28: engine FM */
     ldr r4, =LIVE
     ldrb r0, [r4, #110]
-    bic r0, r0, #0x80
+    bic r0, r0, #0xC0
     strb r0, [r4, #110]
     ldrb r0, [r4, #111]
     bic r0, r0, #0x80
@@ -7065,8 +7191,13 @@ eg_all:
     cmp r1, #0x27
     bhi eg_ext
     bne eg_native_all
-    ldrb r0, [r2, #110]
-    lsrs r0, r0, #7
+    /* 1.30: 0 FM, 1 VA, 2 Pd (bit 7 VA kernel, bit 6 PD shapes) */
+    ldrb r1, [r2, #110]
+    lsrs r0, r1, #7
+    beq egn_out
+    ubfx r0, r1, #6, #2
+    subs r0, #1
+egn_out:
     bx lr
 eg_ext:
     /* 1.28 block of the program: live or stored copy of the slot */
@@ -7110,13 +7241,16 @@ es_all:
     cmp r2, #0x27
     bhi es_ext
     bne es_native
-    /* engine: 0..63 FM, 64..127 VA; the next notes use it */
+    /* engine: 0..42 FM, 43..84 VA, 85..127 Pd (1.30); the next notes */
     ldr r2, =LIVE
     ldrb r3, [r2, #110]
-    bic r3, r3, #0x80
-    cmp r1, #64
+    bic r3, r3, #0xC0
+    cmp r1, #43
     it ge
     orrge r3, r3, #0x80
+    cmp r1, #85
+    it ge
+    orrge r3, r3, #0x40
     strb r3, [r2, #110]
     ldr r12, =0x20010DB9
     bx r12
@@ -7193,8 +7327,12 @@ et_all:
     ldr r2, =LIVE
     ldrb r1, [r2, #110]
     tst r1, #0x80
+    beq etn_put
+    adds r0, #9
+    tst r1, #0x40
     it ne
     addne r0, r0, #9
+etn_put:
     mov r1, r4
     movs r2, #9
     bl copy_text
@@ -7279,9 +7417,14 @@ et_wave:
     ldrb r2, [r2, #110]
     tst r2, #0x80
     beq etw_name
-    /* 1.29 VA: names by operator */
+    /* 1.29 VA: names by operator; 1.30 Pd: OP1 PD shapes */
     adr r1, va_wave_names
     add r1, r1, r5, lsl #4
+    tst r2, #0x40
+    beq etw_name
+    cmp r5, #0
+    bne etw_name
+    adr r1, pd_wave_names
 etw_name:
     add r0, r1, r0, lsl #1
     adds r1, r4, #7
@@ -7292,11 +7435,14 @@ etw_name:
 wave_label:
     .ascii " WAvE "
 engine_text:
-    .ascii "A EnGn FMA EnGn VA"
+    .ascii "A EnGn FMA EnGn VAA EnGn Pd"
     .align 2
 wave_names:
     .ascii "SiHA34PUALdbdAHb"
     .align 2
+pd_wave_names:
+    .ascii "SASqPUrErE"
+    .align 1
 /* 1.29 VA, operators 1..6: names of the waves (2 characters, 8 each) */
 va_wave_names:
     .ascii "SASqPUtrSiSiSiSi"

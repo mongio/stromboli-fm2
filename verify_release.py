@@ -208,7 +208,7 @@ def main():
     core.main(include_transport=False)
     base_report=json.loads((BASE/'reports/patch_verification.json').read_text())
     need(base_report['patched_logical_sha256']==sha(beta),'Core suite used another image')
-    report={'release':'FM2 1.30 BETA','physical_hardware_tested':False,
+    report={'release':'FM2 1.30','physical_hardware_tested':False,
             'beta_logical_sha256':sha(beta),'original_logical_sha256':sha(original),
             'groups':base_report['groups'].copy(),'status':'IN_PROGRESS',
             'files':manifest['install_and_restore_files']}

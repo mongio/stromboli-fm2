@@ -20,5 +20,5 @@ Dattorro (1997).
 Quarta scelta di FUNC + 4 e della pagina FX. Eco a 8 bit senza interpolazione (sporca), a 25 kHz, fino a 640 ms
 (16000 byte dopo i 32 KB del riverbero), che entra nel riverbero; uscita = riverbero + eco. dt = tempo (SYNC o
 LIBERO, oltre 640 ms dimezzato), Fb = ripetizioni; coda del riverbero fissa (decadimento 60, smorzamento 64), con
-il suo stato a parte (`PLATE2`, SRAM `0x2001AFE0`). Processore: caso peggiore VA tutto acceso + filtro + LFO +
+il suo stato a parte (`PLATE2`, in fondo al buffer degli effetti `0x20035980`). Processore: caso peggiore VA tutto acceso + filtro + LFO +
 phaser 8 + DLY REV 4135 cicli stimati (limite vero 4311).

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STROMBOLI editor — volca fm2</title>
+<style>
+:root{--bg:#16130f;--panel:#221d17;--line:#3a3128;--ink:#efe6d8;--dim:#a8998a;--lava:#ff6a2b;--ember:#ffb347;--ok:#7bd88f;--bad:#ff5d5d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:#0f0d0a;border-bottom:2px solid var(--lava);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0 12px 0 0;letter-spacing:.08em}
+header h1 b{color:var(--lava)}
+select,input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+input[type=number]{width:64px}
+input[type=range]{padding:0;width:100%;accent-color:var(--lava)}
+button{cursor:pointer}
+button:hover{border-color:var(--lava)}
+button.main{background:var(--lava);color:#1b120a;border-color:var(--lava);font-weight:600}
+#status{margin-left:auto;font-size:12px;color:var(--dim);max-width:46ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status.ok{color:var(--ok)}#status.bad{color:var(--bad)}
+nav{display:flex;gap:4px;padding:8px 16px 0}
+nav button{border-radius:8px 8px 0 0;border-bottom:none}
+nav button.on{background:var(--lava);color:#1b120a}
+main{padding:12px 16px 40px}
+.tab{display:none}.tab.on{display:block}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:6px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--ember);letter-spacing:.05em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 14px}
+.f label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+.f label b{color:var(--ink);font-weight:600}
+.ops{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:8px;overflow-x:auto}
+.op{background:#1b1712;border:1px solid var(--line);border-radius:8px;padding:8px}
+.op h3{margin:0 0 4px;font-size:13px;display:flex;justify-content:space-between}
+.op h3 span{color:var(--dim);font-weight:400;font-size:11px}
+.op .f{margin:3px 0}
+svg.env{width:100%;height:56px;background:#120f0c;border-radius:6px;display:block;margin:4px 0}
+.hint{font-size:12px;color:var(--dim)}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;font-size:13px}
+tr.sel{background:#3a2516}
+tr:hover{background:#2a221b;cursor:pointer}
+.steps{display:grid;grid-template-columns:repeat(16,1fr);gap:4px}
+.step{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--dim)}
+.step input[type=range]{writing-mode:vertical-lr;direction:rtl;height:90px;width:22px}
+.step select{font-size:11px;padding:1px;width:100%}
+.alg{font:12px monospace;color:var(--ember)}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>STROMBOLI</b> editor</h1>
+  <label>MIDI out <select id="midiOut"></select></label>
+  <label>MIDI in <select id="midiIn"></select></label>
+  <label>canale <select id="chan"></select></label>
+  <button id="connect" class="main">Collega</button>
+  <span id="status">Apri con Chrome o Edge; consenti l'accesso MIDI (SysEx).</span>
+</header>
+<nav>
+  <button data-tab="prog" class="on">Programma</button>
+  <button data-tab="bank">Banco</button>
+  <button data-tab="pat">Pattern</button>
+  <button data-tab="info">Info</button>
+</nav>
+<main>
+<!-- ================= PROGRAMMA ================= -->
+<section id="prog" class="tab on">
+  <div class="row">
+    <button id="pReadCur">Leggi programma in uso</button>
+    <button id="pSendCur" class="main">Invia al programma in uso</button>
+    <label><input type="checkbox" id="pAuto"> invio automatico</label>
+    <span class="hint">|</span>
+    <label>slot <input type="number" id="pSlot" min="1" max="64" value="1"></label>
+    <button id="pReadSlot">Leggi slot</button>
+    <button id="pWriteSlot">Scrivi nello slot</button>
+    <span class="hint">|</span>
+    <button id="pSave">Salva file</button>
+    <button id="pLoad">Carica file</button>
+    <button id="pInit">Init</button>
+  </div>
+  <div class="card"><h2>Generale</h2>
+    <div class="grid" id="gGeneral"></div>
+    <div class="hint" id="engineHint"></div>
+  </div>
+  <div class="card"><h2>Operatori</h2><div class="ops" id="ops"></div></div>
+  <div class="card"><h2>Filtro (per voce, nel programma)</h2><div class="grid" id="gFilter"></div></div>
+  <div class="card"><h2>LFO del filtro</h2><div class="grid" id="gLfo"></div></div>
+  <div class="card"><h2>LFO e pitch EG (Korg)</h2><div class="grid" id="gKlfo"></div></div>
+</section>
+<!-- ================= BANCO ================= -->
+<section id="bank" class="tab">
+  <div class="row">
+    <button id="bReadAll" class="main">Leggi tutti i 64 programmi</button>
+    <button id="bSendAll">Invia tutto il banco</button>
+    <span class="hint">|</span>
+    <button id="bSave">Salva banco</button>
+    <button id="bLoad">Carica banco</button>
+    <span class="hint">|</span>
+    <label>Importa banco DX7 (.syx, 32 voci) in <select id="bDxDest"><option value="0">1–32</option><option value="32">33–64</option></select></label>
+    <button id="bDx">Importa…</button>
+  </div>
+  <p class="hint">Clic su una riga = la carica nell'editor. "Scrivi" manda il programma dell'editor in quello slot (dump Korg + blocco STROMBOLI). Un banco letto o caricato resta qui finché non lo invii.</p>
+  <table><thead><tr><th>#</th><th>Nome</th><th>Motore</th><th>Alg</th><th>Filtro</th><th></th></tr></thead><tbody id="bankRows"></tbody></table>
+</section>
+<!-- ================= PATTERN ================= -->
+<section id="pat" class="tab">
+  <div class="row">
+    <label>pattern <input type="number" id="tSlot" min="1" max="16" value="1"></label>
+    <button id="tRead" class="main">Leggi pattern</button>
+    <button id="tWrite">Scrivi pattern</button>
+    <button id="tSendBlock">Invia solo effetti/motion al pattern in uso</button>
+    <span class="hint">|</span>
+    <button id="tSave">Salva file</button>
+    <button id="tLoad">Carica file</button>
+    <button id="tBackup">Backup di tutti i 16</button>
+    <button id="tRestore">Ripristina backup</button>
+  </div>
+  <div class="hint" id="patInfo">Nessun pattern caricato: leggilo dal volca o da un file.</div>
+  <div class="card"><h2>Effetti (salvati nel pattern)</h2><div class="grid" id="gFx"></div></div>
+  <div class="card"><h2>Motion del filtro</h2>
+    <div class="row"><label><input type="checkbox" id="mCutOn"> taglio</label><label><input type="checkbox" id="mResOn"> risonanza</label></div>
+    <div class="hint">taglio</div><div class="steps" id="mCut"></div>
+    <div class="hint" style="margin-top:6px">risonanza</div><div class="steps" id="mRes"></div>
+  </div>
+  <div class="card"><h2>Probabilità e condizioni per step</h2>
+    <div class="steps" id="stepProb"></div>
+    <div class="grid" id="gSeq" style="margin-top:8px"></div>
+    <p class="hint">Le note degli step si scrivono sul volca (il formato Korg delle note non è documentato): qui si modificano probabilità, condizioni, scala, arpeggio esteso, humanize, ottava casuale, effetti e motion del filtro, e si fanno i backup.</p>
+  </div>
+</section>
+<!-- ================= INFO ================= -->
+<section id="info" class="tab">
+  <div class="card"><h2>Come si usa</h2>
+  <p>Collega l'uscita MIDI del computer al MIDI IN del volca fm2 e, per leggere, il MIDI OUT del volca all'ingresso del computer. Usa Chrome o Edge (Safari non ha il MIDI). Il volca deve avere STROMBOLI 1.30 o successivo: le versioni precedenti ignorano i messaggi STROMBOLI (filtro, LFO, effetti, motion).</p>
+  <p>Un programma si invia in due messaggi: il dump Korg (parametri FM, forme d'onda, motore) e il blocco STROMBOLI (filtro e LFO), in quest'ordine. Un pattern: dump Korg del pattern, poi il blocco degli effetti e del motion.</p>
+  <p>"Invia al programma in uso" fa sentire subito il suono senza salvarlo; per tenerlo usa "Scrivi nello slot" (o SAVE sul volca). I file .json salvati qui contengono tutto (anche i 12 byte Korg del programma che l'editor non tocca).</p>
+  <p class="hint">Formato dei messaggi STROMBOLI: docs/SYSEX_STROMBOLI.md nel repository.</p></div>
+</section>
+</main>
+<input type="file" id="file" hidden>
+<script>
+"use strict";
+/* ---------- utilities ---------- */
+const $=id=>document.getElementById(id);
+const pack7=d=>{const o=[];for(let s=0;s<d.length;s+=7){const c=d.slice(s,s+7);let m=0;c.forEach((x,i)=>m|=((x>>7)&1)<<i);o.push(m,...c.map(x=>x&127));}return o;};
+const unpack7=d=>{const o=[];for(let s=0;s<d.length;s+=8){const g=d.slice(s,s+8);for(let i=1;i<g.length;i++)o.push(g[i]|(((g[0]>>(i-1))&1)<<7));}return o;};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const status=(t,k)=>{const s=$('status');s.textContent=t;s.className=k||'';};
+const download=(name,data,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+const pickFile=accept=>new Promise(res=>{const f=$('file');f.accept=accept;f.value='';f.onchange=()=>res(f.files[0]);f.click();});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- blocks ---------- */
+const EXT_DEFAULT=[83,1,0,80,20,63,0,64,127,40,50,0,0,60,0,0,0,2,1,40,0,2,0,4,0,1,7,64,50,0,0,1,4,55,50,0,1,0,0,0,0,0,0,0,0,0,0,0];
+const PAT_DEFAULT=[80,1,0,1,7,64,50,0,0,1,4,55,50,0,1,128,...Array(35).fill(0),224];
+const sealExt=b=>{let s=0;for(let i=0;i<47;i++)s+=b[i];b[47]=(s&255)^0xA5;return b;};
+const sealPat=b=>{let s=0;for(let i=0;i<51;i++)s+=b[i];b[51]=(s&255)^0x5A;return b;};
+const okExt=b=>b&&b.length>=48&&b[0]===83&&b[1]===1&&(((b.slice(0,47).reduce((a,x)=>a+x,0))&255)^0xA5)===b[47];
+const okPat=b=>b&&b.length>=52&&b[0]===80&&b[1]===1&&(((b.slice(0,51).reduce((a,x)=>a+x,0))&255)^0x5A)===b[51];
+
+/* ---------- MIDI ---------- */
+let access=null,out=null,inp=null,waiters=[];
+const chanByte=()=>0x30|(+$('chan').value);
+function korg(fn,extra=[]){return [0xF0,0x42,chanByte(),0x00,0x01,0x2F,fn,...extra,0xF7];}
+function korgData(fn,slot,data){return [0xF0,0x42,chanByte(),0x00,0x01,0x2F,fn,...(slot==null?[]:[slot]),...pack7(data),0xF7];}
+function st(cmd,type,num,data){return [0xF0,0x7D,0x53,0x54,0x01,cmd,type,num,...(data?pack7(data):[]),0xF7];}
+function send(msg){if(!out)throw new Error('MIDI non collegato');out.send(msg);}
+function expect(match,ms=2500){return new Promise((res,rej)=>{const w={match,res};waiters.push(w);setTimeout(()=>{const i=waiters.indexOf(w);if(i>=0){waiters.splice(i,1);rej(new Error('nessuna risposta dal volca'));}},ms);});}
+function onMidi(e){const d=Array.from(e.data);if(d[0]!==0xF0)return;
+  for(let i=0;i<waiters.length;i++){const r=waiters[i].match(d);if(r!==undefined){waiters.splice(i,1)[0].res(r);return;}}}
+const isKorg=(d,fn,slot)=>d[1]===0x42&&d[3]===0&&d[4]===1&&d[5]===0x2F&&d[6]===fn&&(slot==null||d[7]===slot);
+const isSt=(d,type,num)=>d[1]===0x7D&&d[2]===0x53&&d[3]===0x54&&d[4]===1&&d[5]===1&&d[6]===type&&d[7]===num;
+async function reqProgram(slot){ // slot null = in uso
+  const p=slot==null?expect(d=>isKorg(d,0x42)?unpack7(d.slice(7,-1)):undefined):expect(d=>isKorg(d,0x4E,slot)?unpack7(d.slice(8,-1)):undefined);
+  send(slot==null?korg(0x12):korg(0x1E,[slot]));
+  const k=(await p).slice(0,140);
+  let b=null;
+  try{const q=expect(d=>isSt(d,slot==null?1:0,slot==null?0:slot)?unpack7(d.slice(8,-1)).slice(0,48):undefined,1200);
+      send(st(2,slot==null?1:0,slot==null?0:slot));b=await q;}catch(e){b=null;}
+  return {korg:k,block:okExt(b)?b:EXT_DEFAULT.slice(),stromboli:okExt(b)};
+}
+async function sendProgram(p,slot){ // slot null = in uso
+  if(slot==null){send(korgData(0x42,null,p.korg));await sleep(60);send(st(1,1,0,sealExt(p.block.slice())));}
+  else{send(korgData(0x4E,slot,p.korg));await sleep(120);send(st(1,0,slot,sealExt(p.block.slice())));}
+}
+async function reqPattern(slot){
+  const p=expect(d=>isKorg(d,0x4C,slot)?unpack7(d.slice(8,-1)):undefined,4000);
+  send(korg(0x1C,[slot]));const k=(await p).slice(0,1920);
+  let b=null;
+  try{const q=expect(d=>isSt(d,2,slot)?unpack7(d.slice(8,-1)).slice(0,52):undefined,1200);send(st(2,2,slot));b=await q;}catch(e){}
+  return {korg:k,block:okPat(b)?b:PAT_DEFAULT.slice(),stromboli:okPat(b)};
+}
+async function sendPattern(t,slot){send(korgData(0x4C,slot,t.korg));await sleep(250);send(st(1,2,slot,sealPat(t.block.slice())));}
+
+async function initMidi(){
+  try{access=await navigator.requestMIDIAccess({sysex:true});}catch(e){status('Accesso MIDI negato o non disponibile (usa Chrome/Edge).','bad');return;}
+  const fill=(sel,ports)=>{sel.innerHTML='';for(const p of ports.values()){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);}};
+  fill($('midiOut'),access.outputs);fill($('midiIn'),access.inputs);
+  access.onstatechange=()=>{fill($('midiOut'),access.outputs);fill($('midiIn'),access.inputs);};
+  status('MIDI pronto: scegli le porte e premi Collega.');
+}
+$('connect').onclick=async()=>{
+  if(!access)await initMidi();if(!access)return;
+  out=access.outputs.get($('midiOut').value)||null;
+  if(inp)inp.onmidimessage=null;
+  inp=access.inputs.get($('midiIn').value)||null;if(inp)inp.onmidimessage=onMidi;
+  status(out?('Collegato: '+out.name+(inp?' / '+inp.name:' (solo invio)')):'Nessuna uscita MIDI',out?'ok':'bad');
+};
+for(let i=0;i<16;i++){const o=document.createElement('option');o.value=i;o.textContent=i+1;$('chan').appendChild(o);}
+
+/* ---------- program model (Korg 128-byte DX7-style voice + 12 bytes + STROMBOLI block) ---------- */
+const OPB=op=>(6-op)*17; // byte of operator op (1..6)
+function initProgram(){
+  const k=Array(140).fill(0);
+  for(let op=1;op<=6;op++){const b=OPB(op);[99,99,99,99].forEach((v,i)=>k[b+i]=v);k[b+4]=99;k[b+5]=99;k[b+6]=99;k[b+7]=0;
+    k[b+8]=39;k[b+14]=op===1?99:0;k[b+15]=2;k[b+12]=7<<3;}
+  [99,99,99,99,50,50,50,50].forEach((v,i)=>k[102+i]=v);k[110]=0;k[111]=0x08;k[112]=35;k[116]=0x01<<4|0;k[117]=24;
+  'INIT VOICE'.split('').forEach((c,i)=>k[118+i]=c.charCodeAt(0));
+  return {korg:k,block:EXT_DEFAULT.slice()};
+}
+let P=initProgram();
+const getB=(i,lo,n)=>(P.korg[i]>>lo)&((1<<n)-1);
+const setB=(i,lo,n,v)=>{const m=((1<<n)-1)<<lo;P.korg[i]=(P.korg[i]&~m)|((v<<lo)&m);};
+const wave=op=>{const b=OPB(op);return((P.korg[b+11]>>7)&1)|(((P.korg[b+12]>>7)&1)<<1)|(((P.korg[b+13]>>7)&1)<<2);};
+const setWave=(op,w)=>{const b=OPB(op);for(let k=0;k<3;k++)P.korg[b+11+k]=(P.korg[b+11+k]&0x7F)|(((w>>k)&1)<<7);};
+const engine=()=>(P.korg[110]&0x80)?((P.korg[110]&0x40)?2:1):0;
+const setEngine=e=>{P.korg[110]=(P.korg[110]&0x3F)|(e?0x80:0)|(e===2?0x40:0);};
+const progName=k=>String.fromCharCode(...k.slice(118,128).map(c=>clamp(c,32,126))).trimEnd();
+
+const FM_WAVES=['Si sinusoide','HA mezza','34 tre quarti','PU impulsi','AL alternata','db doppia','dA doppia +','Hb mezza+doppia'];
+const VA_WAVES=[['SA dente','Sq quadra','PU impulso','tr triangolo','Si sinusoide'],['SA dente','Sq quadra','PU impulso','tr triangolo','Si sinusoide'],['S1 sub -1 ott','S2 sub -2 ott','no rumore'],['PW (PWM)'],['Pi (pitch OSC2)'],['-- non usato']];
+const PD_WAVES=['SA dente (CZ)','Sq quadra (CZ)','PU impulso (CZ)','rE risonante (CZ)'];
+const ROLES=[[],['OSC 1','OSC 2','sub / rumore','PWM','pitch OSC2','non usato'],['OSC 1 (CZ)','OSC 2','sub / rumore','DCW (apertura)','pitch OSC2','non usato']];
+const VA_MODES=['MIX','SYNC','RING','FM','SYNC+FM','MIX8','RING+SUB','CROSS'];
+
+/* ---------- UI builders ---------- */
+let autoTimer=null;
+function changed(){draw();if($('pAuto').checked&&out){clearTimeout(autoTimer);autoTimer=setTimeout(()=>sendProgram(P,null).catch(e=>status(e.message,'bad')),250);}}
+function field(parent,label,min,max,get,set,fmt){
+  const d=document.createElement('div');d.className='f';
+  const l=document.createElement('label');const s=document.createElement('span');s.textContent=label;const b=document.createElement('b');l.append(s,b);
+  const r=document.createElement('input');r.type='range';r.min=min;r.max=max;
+  const upd=()=>{r.value=get();b.textContent=fmt?fmt(+r.value):r.value;};
+  r.oninput=()=>{set(+r.value);b.textContent=fmt?fmt(+r.value):r.value;changed();};
+  d.append(l,r);parent.appendChild(d);d.upd=upd;upd();return d;
+}
+function choice(parent,label,opts,get,set){
+  const d=document.createElement('div');d.className='f';
+  const l=document.createElement('label');l.textContent=label;const s=document.createElement('select');
+  const fill=()=>{const o=typeof opts==='function'?opts():opts;s.innerHTML='';o.forEach((t,i)=>{const e=document.createElement('option');e.value=i;e.textContent=t;s.appendChild(e);});};
+  d.upd=()=>{fill();s.value=Math.min(get(),s.options.length-1);};
+  s.onchange=()=>{set(+s.value);changed();};d.append(l,s);parent.appendChild(d);d.upd();return d;
+}
+let widgets=[];
+function W(w){widgets.push(w);return w;}
+function buildProgram(){
+  const g=$('gGeneral');g.innerHTML='';
+  const nameBox=document.createElement('div');nameBox.className='f';nameBox.innerHTML='<label>Nome</label>';
+  const ni=document.createElement('input');ni.maxLength=10;ni.oninput=()=>{const t=ni.value.padEnd(10,' ');for(let i=0;i<10;i++)P.korg[118+i]=clamp(t.charCodeAt(i),32,126);changed();};
+  nameBox.appendChild(ni);nameBox.upd=()=>ni.value=progName(P.korg);g.appendChild(nameBox);W(nameBox);
+  W(choice(g,'Motore (EnGn)',['FM','VA','Pd (phase distortion)'],engine,e=>{setEngine(e);buildOps();}));
+  W(field(g,'Algoritmo',1,32,()=>getB(110,0,5)+1,v=>setB(110,0,5,v-1),v=>engine()?v+' · '+VA_MODES[(v-1)&7]:v));
+  W(field(g,'Feedback',0,7,()=>getB(111,0,3),v=>setB(111,0,3,v)));
+  W(choice(g,'Osc key sync',['off','on'],()=>getB(111,3,1),v=>setB(111,3,1,v)));
+  W(field(g,'Trasposizione',0,48,()=>P.korg[117],v=>P.korg[117]=v,v=>(v-24>0?'+':'')+(v-24)));
+  const k=$('gKlfo');k.innerHTML='';
+  W(choice(k,'LFO forma',['tri','saw giù','saw su','quadra','sine','S/H'],()=>getB(116,1,3),v=>setB(116,1,3,v)));
+  W(field(k,'LFO velocità',0,99,()=>P.korg[112],v=>P.korg[112]=v));
+  W(field(k,'LFO ritardo',0,99,()=>P.korg[113],v=>P.korg[113]=v));
+  W(field(k,'LFO pitch depth',0,99,()=>P.korg[114],v=>P.korg[114]=v));
+  W(field(k,'LFO amp depth',0,99,()=>P.korg[115],v=>P.korg[115]=v));
+  W(field(k,'Pitch mod sens',0,7,()=>getB(116,4,3),v=>setB(116,4,3,v)));
+  W(choice(k,'LFO key sync',['off','on'],()=>getB(116,0,1),v=>setB(116,0,1,v)));
+  for(let i=0;i<4;i++){W(field(k,'Pitch EG rate '+(i+1),0,99,()=>P.korg[102+i],v=>P.korg[102+i]=v));}
+  for(let i=0;i<4;i++){W(field(k,'Pitch EG level '+(i+1),0,99,()=>P.korg[106+i],v=>P.korg[106+i]=v));}
+  const f=$('gFilter');f.innerHTML='';const B=i=>()=>P.block[i],SB=i=>v=>P.block[i]=v;
+  W(choice(f,'Tipo',['OF spento','LP passa basso','bP passa banda','HP passa alto'],B(2),SB(2)));
+  W(field(f,'CUtF taglio',0,127,B(3),SB(3)));W(field(f,'rESo risonanza',0,127,B(4),SB(4)));
+  W(field(f,'EnvA inviluppo',0,126,B(5),SB(5),v=>(v>63?'+':'')+(v-63)));
+  W(field(f,'FAtK attacco',0,127,B(6),SB(6)));W(field(f,'FdEC decadimento',0,127,B(7),SB(7)));
+  W(field(f,'FSUS sostegno',0,127,B(8),SB(8)));W(field(f,'FrEL rilascio',0,127,B(9),SB(9)));
+  W(field(f,'FtrK tastiera',0,100,B(10),SB(10)));W(field(f,'FvEL dinamica',0,127,B(11),SB(11)));
+  const l=$('gLfo');l.innerHTML='';
+  for(const [n,o,dests] of [[1,12,['Cu taglio','rE risonanza','AM volume','XF parti A/b']],[2,18,['Cu taglio','rE risonanza','AM volume','XF parti A/b','L1 velocità LFO1']]]){
+    W(choice(l,'L'+n+'Fr forma',['Si','tr','SU dente su','Sd dente giù','Sq quadra','SH a caso'],B(o),SB(o)));
+    W(field(l,'L'+n+'rt velocità',0,127,B(o+1),SB(o+1)));W(field(l,'L'+n+'dP profondità',0,127,B(o+2),SB(o+2)));
+    W(choice(l,'L'+n+'to destinazione',dests,B(o+3),SB(o+3)));W(choice(l,'L'+n+'Sy sincronia',['OF','On'],B(o+4),SB(o+4)));
+    W(field(l,'L'+n+'dv divisione (sync)',0,6,B(o+5),SB(o+5),v=>'1/'+(16>>Math.min(v,4))+(v>4?' x'+(1<<(v-4)):'')));
+  }
+  buildOps();
+}
+let opWidgets=[];
+function buildOps(){
+  const box=$('ops');box.innerHTML='';opWidgets=[];
+  for(let op=1;op<=6;op++){
+    const b=OPB(op),e=engine();
+    const d=document.createElement('div');d.className='op';
+    d.innerHTML='<h3>OP'+op+' <span>'+(ROLES[e][op-1]||'')+'</span></h3>';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','env');svg.setAttribute('viewBox','0 0 200 56');d.appendChild(svg);
+    const push=w=>{opWidgets.push(w);return w;};
+    push(choice(d,'WAvE',()=>{const e=engine();if(e===0)return FM_WAVES;if(e===2&&op===1)return PD_WAVES;return VA_WAVES[op-1];},()=>wave(op),w=>setWave(op,w)));
+    push(field(d,'Livello',0,99,()=>P.korg[b+14],v=>P.korg[b+14]=v));
+    push(choice(d,'Modo',['ratio','fisso'],()=>P.korg[b+15]&1,v=>P.korg[b+15]=(P.korg[b+15]&~1)|v));
+    push(field(d,'Coarse',0,31,()=>P.korg[b+15]>>1,v=>P.korg[b+15]=(P.korg[b+15]&1)|(v<<1),v=>(P.korg[b+15]&1)?v:(v?v:'0.5')));
+    push(field(d,'Fine',0,99,()=>P.korg[b+16],v=>P.korg[b+16]=v));
+    push(field(d,'Detune',0,14,()=>(P.korg[b+12]>>3)&15,v=>P.korg[b+12]=(P.korg[b+12]&0x87)|(v<<3),v=>(v>7?'+':'')+(v-7)));
+    for(let i=0;i<4;i++)push(field(d,'R'+(i+1),0,99,()=>P.korg[b+i],v=>P.korg[b+i]=v));
+    for(let i=0;i<4;i++)push(field(d,'L'+(i+1),0,99,()=>P.korg[b+4+i],v=>P.korg[b+4+i]=v));
+    push(field(d,'Vel sens',0,7,()=>(P.korg[b+13]>>2)&7,v=>P.korg[b+13]=(P.korg[b+13]&0xE3)|(v<<2)));
+    push(field(d,'AM sens',0,3,()=>P.korg[b+13]&3,v=>P.korg[b+13]=(P.korg[b+13]&0xFC)|v));
+    push(field(d,'Rate scaling',0,7,()=>P.korg[b+12]&7,v=>P.korg[b+12]=(P.korg[b+12]&0xF8)|v));
+    push(field(d,'Break point',0,99,()=>P.korg[b+8],v=>P.korg[b+8]=v));
+    push(field(d,'L depth',0,99,()=>P.korg[b+9],v=>P.korg[b+9]=v));
+    push(field(d,'R depth',0,99,()=>P.korg[b+10],v=>P.korg[b+10]=v));
+    push(choice(d,'L curve',['-lin','-exp','+exp','+lin'],()=>P.korg[b+11]&3,v=>P.korg[b+11]=(P.korg[b+11]&0xFC)|v));
+    push(choice(d,'R curve',['-lin','-exp','+exp','+lin'],()=>(P.korg[b+11]>>2)&3,v=>P.korg[b+11]=(P.korg[b+11]&0xF3)|(v<<2)));
+    d.svg=svg;d.op=op;box.appendChild(d);
+  }
+  draw();
+}
+function drawEnv(svg,op){
+  const b=OPB(op),R=[0,1,2,3].map(i=>P.korg[b+i]),L=[0,1,2,3].map(i=>P.korg[b+4+i]);
+  const t=r=>8+(99-r)*0.42;let x=2,pts=[[x,54-L[3]*0.5]];
+  for(let i=0;i<3;i++){x+=t(R[i]);pts.push([x,54-L[i]*0.5]);}
+  const sx=x+22;pts.push([sx,54-L[2]*0.5]);pts.push([sx+t(R[3]),54-L[3]*0.5]);
+  const sc=196/Math.max(196,pts[pts.length-1][0]);
+  svg.innerHTML='<polyline fill="none" stroke="#ff6a2b" stroke-width="2" points="'+pts.map(p=>(p[0]*sc).toFixed(1)+','+p[1].toFixed(1)).join(' ')+'"/>'+
+    '<line x1="'+(x*sc)+'" y1="2" x2="'+(x*sc)+'" y2="54" stroke="#3a3128" stroke-dasharray="2 3"/>';
+}
+function draw(){
+  widgets.forEach(w=>w.upd&&w.upd());opWidgets.forEach(w=>w.upd&&w.upd());
+  document.querySelectorAll('.op').forEach(d=>drawEnv(d.svg,d.op));
+  const e=engine();
+  $('engineHint').textContent=e===0?'FM: 6 operatori, forme d\'onda per operatore (WAvE).':
+   e===1?'VA: OP1 e OP2 oscillatori, OP3 sub o rumore, OP4 larghezza impulso, OP5 pitch di OSC2; ALGORITHM sceglie come si combinano ('+VA_MODES.join(' ')+').':
+   'Pd: come il VA, ma OP1 è un oscillatore Casio CZ (SA Sq PU rE) e l\'inviluppo di OP4 apre la forma (DCW).';
+}
+
+/* ---------- program actions ---------- */
+const slotNum=()=>clamp(+$('pSlot').value,1,64)-1;
+$('pReadCur').onclick=async()=>{try{status('Lettura…');P=await reqProgram(null);draw();buildOps();status('Programma in uso letto'+(P.stromboli?'':' (senza blocco STROMBOLI: filtro ai default)'),'ok');}catch(e){status(e.message,'bad');}};
+$('pSendCur').onclick=async()=>{try{await sendProgram(P,null);status('Inviato al programma in uso','ok');}catch(e){status(e.message,'bad');}};
+$('pReadSlot').onclick=async()=>{try{status('Lettura…');P=await reqProgram(slotNum());draw();buildOps();status('Slot '+(slotNum()+1)+' letto','ok');}catch(e){status(e.message,'bad');}};
+$('pWriteSlot').onclick=async()=>{if(!confirm('Scrivere il programma nello slot '+(slotNum()+1)+'? Sostituisce quello che c\'è.'))return;try{await sendProgram(P,slotNum());BANK[slotNum()]=clone(P);drawBank();status('Scritto nello slot '+(slotNum()+1),'ok');}catch(e){status(e.message,'bad');}};
+const clone=p=>({korg:p.korg.slice(),block:p.block.slice()});
+$('pSave').onclick=()=>download((progName(P.korg)||'programma').replace(/\W+/g,'_')+'.stromboli.json',JSON.stringify({type:'stromboli-program',version:1,korg:P.korg,block:P.block}),'application/json');
+$('pLoad').onclick=async()=>{const f=await pickFile('.json');if(!f)return;try{const j=JSON.parse(await f.text());if(j.type!=='stromboli-program')throw new Error('Non è un programma STROMBOLI');P={korg:j.korg.slice(0,140),block:okExt(j.block)?j.block:EXT_DEFAULT.slice()};draw();buildOps();changed();status('Caricato '+f.name,'ok');}catch(e){status(e.message,'bad');}};
+$('pInit').onclick=()=>{P=initProgram();draw();buildOps();changed();};
+
+/* ---------- bank ---------- */
+let BANK=Array(64).fill(null);
+function drawBank(){
+  const tb=$('bankRows');tb.innerHTML='';
+  BANK.forEach((p,i)=>{const tr=document.createElement('tr');
+    const e=p?((p.korg[110]&0x80)?((p.korg[110]&0x40)?'Pd':'VA'):'FM'):'';
+    tr.innerHTML='<td>'+(i+1)+'</td><td>'+(p?progName(p.korg):'<span class="hint">—</span>')+'</td><td>'+e+'</td><td>'+(p?(p.korg[110]&31)+1:'')+'</td><td>'+(p?['','LP','bP','HP'][p.block[2]]||'':'')+'</td>';
+    const td=document.createElement('td');const w=document.createElement('button');w.textContent='Scrivi';
+    w.onclick=async ev=>{ev.stopPropagation();if(!confirm('Scrivere il programma dell\'editor nello slot '+(i+1)+'?'))return;try{await sendProgram(P,i);BANK[i]=clone(P);drawBank();status('Scritto nello slot '+(i+1),'ok');}catch(e){status(e.message,'bad');}};
+    td.appendChild(w);tr.appendChild(td);
+    tr.onclick=()=>{if(!p)return;P=clone(p);$('pSlot').value=i+1;draw();buildOps();status('Slot '+(i+1)+' nell\'editor');document.querySelector('nav button[data-tab=prog]').click();};
+    tb.appendChild(tr);});
+}
+$('bReadAll').onclick=async()=>{for(let i=0;i<64;i++){try{status('Lettura '+(i+1)+'/64…');BANK[i]=await reqProgram(i);drawBank();}catch(e){status('Slot '+(i+1)+': '+e.message,'bad');return;}}status('Banco letto','ok');};
+$('bSendAll').onclick=async()=>{const n=BANK.filter(Boolean).length;if(!n)return status('Banco vuoto','bad');if(!confirm('Scrivere '+n+' programmi nel volca?'))return;
+  for(let i=0;i<64;i++){if(!BANK[i])continue;try{status('Invio '+(i+1)+'…');await sendProgram(BANK[i],i);await sleep(300);}catch(e){return status(e.message,'bad');}}status('Banco inviato','ok');};
+$('bSave').onclick=()=>download('banco.stromboli.json',JSON.stringify({type:'stromboli-bank',version:1,programs:BANK}),'application/json');
+$('bLoad').onclick=async()=>{const f=await pickFile('.json');if(!f)return;try{const j=JSON.parse(await f.text());if(j.type!=='stromboli-bank')throw new Error('Non è un banco STROMBOLI');BANK=j.programs.map(p=>p?{korg:p.korg,block:okExt(p.block)?p.block:EXT_DEFAULT.slice()}:null);drawBank();status('Banco caricato','ok');}catch(e){status(e.message,'bad');}};
+$('bDx').onclick=async()=>{const f=await pickFile('.syx');if(!f)return;const d=new Uint8Array(await f.arrayBuffer());
+  const i=d.findIndex((x,k)=>x===0xF0&&d[k+1]===0x43&&d[k+3]===0x09&&d[k+4]===0x20&&d[k+5]===0x00);
+  if(i<0)return status('Non è un banco DX7 da 32 voci (F0 43 0n 09 20 00)','bad');
+  const base=+$('bDxDest').value,meta=(BANK.find(Boolean)||P).korg.slice(128,140);
+  for(let v=0;v<32;v++){const k=Array.from(d.slice(i+6+v*128,i+6+(v+1)*128)).map(x=>x&0x7F);k[110]&=0x1F;BANK[base+v]={korg:[...k,...meta],block:EXT_DEFAULT.slice()};}
+  drawBank();status('32 voci DX7 nel banco ('+(base+1)+'–'+(base+32)+'): usa "Invia tutto il banco" per mandarle al volca','ok');};
+drawBank();
+
+/* ---------- pattern ---------- */
+let T=null,PATS=Array(16).fill(null);
+const COND=['—','1-2','2-2','1-3','2-3','3-3','1-4','2-4','3-4','4-4','1ST','N1ST'];
+const PRB_OFF=1888;
+const validPattern=k=>k&&k.length===1920&&k[0]===0x50&&k[1]===0x54&&k[2]===0x53&&k[3]===0x54&&k[4]===0xE8&&k[5]===0x4E&&k[1916]===0x50&&k[1917]===0x54&&k[1918]===0x45&&k[1919]===0x44;
+const fnv=a=>{let v=0x811C9DC5;for(const x of a){v^=x;v=Math.imul(v,0x01000193)>>>0;}return v;};
+function getPrb(k){const b=k.slice(PRB_OFF,PRB_OFF+28);const probs=b.slice(1,17).map(x=>x&127),conds=Array.from({length:16},(_,i)=>(b[17+(i>>1)]>>(4*(i&1)))&15);
+  let dg=fnv(b.slice(0,26));dg=(dg^(dg>>>16))&0xFFFF;const ok=(b[0]===0xA2||b[0]===0xA3)&&dg===(b[26]|(b[27]<<8));
+  if(!ok)return {probs:Array(16).fill(100),conds:Array(16).fill(0),scale:100,fields:[0,0,0],bits:[0,0,0,0]};
+  const bit=(s)=>[0,1,2,3].reduce((a,i)=>a|(((b[1+s+i]>>7)&1)<<i),0);
+  return {probs,conds,scale:b[25],fields:b[0]===0xA3?[bit(0),bit(4),bit(8)]:[0,0,0],bits:[bit(12)]};}
+function setPrb(k,s){const raw=s.probs.slice();[...s.fields,s.bits[0]].forEach((v,f)=>{for(let i=0;i<4;i++)raw[4*f+i]|=((v>>i)&1)<<7;});
+  const b=[0xA3,...raw,...Array.from({length:8},(_,i)=>s.conds[2*i]|(s.conds[2*i+1]<<4)),s.scale];let dg=fnv(b);dg=(dg^(dg>>>16))&0xFFFF;b.push(dg&255,dg>>8);
+  for(let i=0;i<28;i++)k[PRB_OFF+i]=b[i];}
+let S=null;
+function buildPattern(){
+  const g=$('gFx');g.innerHTML='';if(!T){$('patInfo').textContent='Nessun pattern caricato: leggilo dal volca o da un file.';return;}
+  const B=i=>()=>T.block[i],SB=i=>v=>{T.block[i]=v;T.block[15]&=0x7F;};
+  const pw=[];const pushp=w=>pw.push(w);
+  pushp(choice(g,'FX (FUNC+4)',['REVERB','DELAY','LOFI','DLY REV'],B(2),SB(2)));
+  pushp(choice(g,'FX tempo',['LIBERO','SYNC'],B(3),SB(3)));
+  pushp(choice(g,'FX divisione (SYNC)',['1-32','1-24','1-16','1-12','3-32','1-8','1-6','3-16','1-4'],B(4),SB(4)));
+  pushp(field(g,'FX tempo libero / smorzamento riverbero',0,127,B(5),SB(5)));
+  pushp(field(g,'Fb (ripetizioni / coda riverbero)',0,120,B(6),SB(6)));
+  pushp(choice(g,'MOD (FUNC+3)',['CHORUS','PHASER','TREMOLO'],B(7),SB(7)));
+  pushp(choice(g,'MOD tempo',['LIBERO','SYNC'],B(8),SB(8)));
+  pushp(choice(g,'MOD stereo',['MONO','STEREO / PAN'],B(9),SB(9)));
+  pushp(field(g,'MOD divisione (SYNC)',0,6,B(10),SB(10)));
+  pushp(field(g,'MOD velocità libera',0,127,B(11),SB(11)));
+  pushp(field(g,'Phaser risonanza',0,100,B(12),SB(12)));
+  pushp(field(g,'Tremolo forma',0,100,B(13),SB(13)));
+  pushp(choice(g,'Phaser stadi',['4','6','8'],()=>clamp(T.block[14]-0,0,2),SB(14)));
+  $('mCutOn').checked=!!(T.block[15]&1);$('mResOn').checked=!!(T.block[15]&2);
+  $('mCutOn').onchange=()=>{T.block[15]=(T.block[15]&~1)|($('mCutOn').checked?1:0);};
+  $('mResOn').onchange=()=>{T.block[15]=(T.block[15]&~2)|($('mResOn').checked?2:0);};
+  for(const [id,off] of [['mCut',16],['mRes',32]]){const box=$(id);box.innerHTML='';
+    for(let i=0;i<16;i++){const st=document.createElement('div');st.className='step';const r=document.createElement('input');r.type='range';r.min=0;r.max=127;r.value=T.block[off+i];
+      const lab=document.createElement('span');lab.textContent=T.block[off+i];r.oninput=()=>{T.block[off+i]=+r.value;lab.textContent=r.value;};
+      st.append(r,lab,document.createTextNode(i+1));box.appendChild(st);}}
+  S=getPrb(T.korg);const sp=$('stepProb');sp.innerHTML='';
+  for(let i=0;i<16;i++){const st=document.createElement('div');st.className='step';const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=S.probs[i];
+    const lab=document.createElement('span');lab.textContent=S.probs[i]+'%';r.oninput=()=>{S.probs[i]=+r.value;lab.textContent=r.value+'%';};
+    const c=document.createElement('select');COND.forEach((t,j)=>{const o=document.createElement('option');o.value=j;o.textContent=t;c.appendChild(o);});c.value=S.conds[i];c.onchange=()=>S.conds[i]=+c.value;
+    st.append(r,lab,c,document.createTextNode(i+1));sp.appendChild(st);}
+  const q=$('gSeq');q.innerHTML='';
+  field(q,'Scala probabilità (GL)',0,100,()=>S.scale,v=>S.scale=v);
+  choice(q,'Arpeggio esteso',['off','Conv','dIvr','PEdL','Chrd','5','6','7','8','9','10','11','12','13','14','15'],()=>S.fields[0],v=>S.fields[0]=v);
+  field(q,'Humanize (HU)',0,15,()=>S.fields[1],v=>S.fields[1]=v);
+  field(q,'Ottava casuale (OC)',0,15,()=>S.fields[2],v=>S.fields[2]=v);
+  $('patInfo').textContent='Pattern '+(T.slot+1)+(T.stromboli?'':' — senza blocco STROMBOLI (effetti ai default)')+'.';
+}
+const patSlot=()=>clamp(+$('tSlot').value,1,16)-1;
+const commit=()=>{if(T&&S)setPrb(T.korg,S);};
+$('tRead').onclick=async()=>{try{status('Lettura pattern…');const r=await reqPattern(patSlot());if(!validPattern(r.korg))throw new Error('Pattern non valido');T={...r,slot:patSlot()};PATS[T.slot]={korg:T.korg.slice(),block:T.block.slice()};buildPattern();status('Pattern '+(T.slot+1)+' letto','ok');}catch(e){status(e.message,'bad');}};
+$('tWrite').onclick=async()=>{if(!T)return status('Nessun pattern','bad');commit();const s=patSlot();if(!confirm('Scrivere il pattern nello slot '+(s+1)+'?'))return;try{await sendPattern(T,s);status('Pattern scritto nello slot '+(s+1),'ok');}catch(e){status(e.message,'bad');}};
+$('tSendBlock').onclick=async()=>{if(!T)return status('Nessun pattern','bad');try{send(st(1,3,0,sealPat(T.block.slice())));status('Effetti e motion inviati al pattern in uso (WRITE sul volca per salvarli)','ok');}catch(e){status(e.message,'bad');}};
+$('tSave').onclick=()=>{if(!T)return;commit();download('pattern'+(T.slot+1)+'.stromboli.json',JSON.stringify({type:'stromboli-pattern',version:1,korg:T.korg,block:T.block}),'application/json');};
+$('tLoad').onclick=async()=>{const f=await pickFile('.json');if(!f)return;try{const j=JSON.parse(await f.text());if(j.type!=='stromboli-pattern'||!validPattern(j.korg))throw new Error('Non è un pattern STROMBOLI');T={korg:j.korg,block:okPat(j.block)?j.block:PAT_DEFAULT.slice(),stromboli:okPat(j.block),slot:patSlot()};buildPattern();status('Caricato '+f.name,'ok');}catch(e){status(e.message,'bad');}};
+$('tBackup').onclick=async()=>{for(let i=0;i<16;i++){try{status('Pattern '+(i+1)+'/16…');const r=await reqPattern(i);PATS[i]={korg:r.korg,block:r.block};}catch(e){return status('Pattern '+(i+1)+': '+e.message,'bad');}}
+  download('pattern_backup.stromboli.json',JSON.stringify({type:'stromboli-patterns',version:1,patterns:PATS}),'application/json');status('Backup dei 16 pattern salvato','ok');};
+$('tRestore').onclick=async()=>{const f=await pickFile('.json');if(!f)return;try{const j=JSON.parse(await f.text());if(j.type!=='stromboli-patterns')throw new Error('Non è un backup di pattern');
+  if(!confirm('Riscrivere tutti i pattern del backup nel volca?'))return;
+  for(let i=0;i<16;i++){const p=j.patterns[i];if(!p||!validPattern(p.korg))continue;status('Pattern '+(i+1)+'…');await sendPattern({korg:p.korg,block:okPat(p.block)?p.block:PAT_DEFAULT.slice()},i);await sleep(600);}
+  status('Backup ripristinato','ok');}catch(e){status(e.message,'bad');}};
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id===b.dataset.tab));});
+buildProgram();buildPattern();
+if(navigator.requestMIDIAccess)initMidi();else status('Questo browser non ha il MIDI: usa Chrome o Edge.','bad');
+</script>
+</body>
+</html>

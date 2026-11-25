@@ -1,4 +1,4 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.30 BETA
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.30
 Riverbero nuovo ("lush"); SysEx STROMBOLI per l'editor;
 VA semplice; EDIT con sigle come Korg; effetti e motion del filtro nel
 pattern; FUNC + 3 / 4 ruotano gli effetti; filtro per parte; otto forme
@@ -36,6 +36,12 @@ COSA CAMBIA RISPETTO ALLA 1.24
   sporca, fino a 640 ms, che entra nel riverbero. dt = tempo dell'eco
   (SYNC o LIBERO), Fb = ripetizioni; la coda del riverbero è fissa,
   medio-lunga.
+- Motore Pd (phase distortion, come i Casio CZ): EDIT, pagina A, EnGn = Pd.
+  È il VA con OP1 che usa le forme CZ: SA (dente di sega), Sq (quadra), PU
+  (impulso), rE (risonante). L'inviluppo di OP4 apre la forma (DCW): a
+  livello 0 è una sinusoide, aprendolo diventa la forma scelta. OSC 2
+  (OP2), sub (OP3), OP5 e ALGORITHM come nel VA.
+- LED di EDIT acceso nelle pagine FUNC + EDIT.
 - SysEx STROMBOLI: un editor può inviare e leggere filtro e LFO dei
   programmi ed effetti e motion dei pattern (docs/SYSEX_STROMBOLI.md).
 
@@ -420,7 +426,7 @@ DA SAPERE
 
 FILE
 
-01_INSTALLA_FM2_1_30_BETA.wav
+01_INSTALLA_FM2_1_30.wav
   Installa la 1.30 sopra la 1.29, 1.28, 1.27, 1.26, 1.25, 1.24 … o l'originale 1.12.
 
 02_RIPRISTINA_ORIGINALE_1_12.wav
@@ -438,7 +444,7 @@ INSTALLAZIONE (come sempre)
 3. Mac: "Non disturbare", niente effetti sonori, QuickTime Player, volume alto.
    Cavo dall'uscita cuffie al SYNC IN.
 4. Accendi tenendo premuti FUNC + PLAY: "uPdatE".
-5. Avvia 01_INSTALLA_FM2_1_30_BETA.wav: SYS_000 ... SYS_100, poi "End".
+5. Avvia 01_INSTALLA_FM2_1_30.wav: SYS_000 ... SYS_100, poi "End".
 6. Accendendo con REC si legge ver. 1.11 (voluto). Per la beta: FUNC + EDIT,
    tasto + due volte (modalità GL), tasto 16: "BETA 1.30".
 

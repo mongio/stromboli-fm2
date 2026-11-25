@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','BETA 1.30',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','STRM 1.30',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -225,7 +225,7 @@ def seqx_state():
 
 
 SRAM_BLOB = 0x200164B0         # 1.22: non-audio code (ff13 section FF padding)
-SRAM_LIMIT = 0x2001AFE0         # 1.30: then PLATE2 (DLY+REV reverb state, 0x2001AFE0..0x2001B038), then the pattern blocks
+SRAM_LIMIT = 0x2001B040         # 1.29: then the blocks of the patterns, 1.28: of the programs
 SRAM_LIMIT_129 = 0x2001B040         # 1.29: then the blocks of the patterns, 1.28: of the programs
 PAT_LIVE = 0x2001B040           # 1.29 block of the pattern in use (52 bytes)
 PAT_BANK = 0x2001B074           # 1.29 blocks of the 16 patterns (16 x 52 = 0x2001B3B4)
@@ -399,6 +399,7 @@ def build():
     if logical[lo:lo+0x100] != b'\xff'*0x100:
         raise ValueError('Arpeggio buffer area is not original FF padding')
     hooks = [
+        (0x19CEF,b'voLCA fm ',b'STROMBOLI'),   # boot name on the display
         # sequencer step decision
         (HOOK_OFFSET,ORIGINAL_HOOK,hook_branch(HOOK_ADDRESS,0x2000,6)),
         # transport start (loop counter reset)
@@ -572,7 +573,7 @@ def build():
         raise ValueError('Unexpected image changes')
     out = BASE/'build'; out.mkdir(exist_ok=True)
     (out/'fm2_129_code_ARM.bin').write_bytes(code)
-    (out/'candidate_logical_1_30_BETA.bin').write_bytes(patched)
+    (out/'candidate_logical_1_30.bin').write_bytes(patched)
     listing = '\n'.join(f'{i.address:08X}  {i.bytes.hex(" "):12}  {i.mnemonic:8} {i.op_str}'
                         for i in md.disasm(code,CODE_ADDRESS))
     (out/'fm2_129_code.asm').write_text(listing+'\n')

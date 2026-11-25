@@ -676,7 +676,7 @@ fp_tick:
  * read without interpolation (dirtier than DELAY), at 25 kHz on the
  * reverb's tick frames; length from the dt page (SYNC or LIBERO). The reverb has its own state
  * (PLATE2, SRAM). */
-.equ PLATE2, 0x2001AFE0
+.equ PLATE2, 0x20035980        @ end of the effect buffer (DLY REV uses 0x20029B00..0x20035980)
 fx_combo:
     push {r4, r6, r7, lr}
     ldr r6, [r5]
@@ -1518,7 +1518,9 @@ va_osc:
     beq va_tri
     cmp r0, #4
     beq va_sin
-    b va_saw
+    cmp r0, #5
+    blo va_saw
+    ldr pc, =0x20016561           @ 1.30 PD shapes 5..9: pd_osc (SRAM table)
 va_pwm:
     /* width from OP4: 50 % .. 6 % */
     mov r2, #0x70
