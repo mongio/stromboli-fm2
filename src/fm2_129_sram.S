@@ -109,7 +109,10 @@ sram_unused:
  * y reads the Korg sine table as a cosine. */
 pd_osc:
     push {r4}
-    subs r0, #5                   @ 0..4 (OSC1 waves are clamped to 4)
+    subs r0, #5                   @ expected PD oscillator index 0..4
+    cmp r0, #4                    @ 1.30.1 defensive bound for unexpected indices
+    it hi
+    movhi r0, #4
     tbb [pc, r0]
 pd_tab:
     .byte (pd_sa-pd_tab)/2, (pd_sq-pd_tab)/2, (pd_pu-pd_tab)/2, (pd_re-pd_tab)/2, (pd_re-pd_tab)/2
@@ -6974,9 +6977,14 @@ wv_va_loop:
 wv_va_notosc:
     sub r1, r6, #0x50
     cmp r7, r1
-    it eq
-    addeq r0, r0, r4              @ 1.30 Pd: OSC1 shapes + 5
+    bne wv_va_nonosc1
+    /* 1.30.1: OSC1 in Pd must use wave+5, not wave+1+5. */
+    cmp r4, #0
     beq wv_va_put
+    subs r0, #1
+    add r0, r0, r4
+    b wv_va_put
+wv_va_nonosc1:
     ldrb r1, [r5, #14]
     cmp r1, #0
     it eq
