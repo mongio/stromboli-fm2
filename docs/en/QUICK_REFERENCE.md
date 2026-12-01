@@ -1,0 +1,35 @@
+# STROMBOLI 1.30.1 — Quick reference
+
+**For the second-generation volca fm2 only.**
+
+| Action | Control |
+|---|---|
+| Open extended pages | `FUNC + EDIT` |
+| Move between pages | `OCTAVE + / −` |
+| Edit page value | `VELOCITY slider` |
+| Edit sound/program | `EDIT → OPERATOR ± → PROGRAM knob → VELOCITY` |
+| Choose synthesis engine | `EDIT → operator A → EnGn = FM / VA / Pd` |
+| Modulation type | `FUNC + 3 (OFF → CHORUS → PHASER → TREMOLO)` |
+| Space/time effect | `FUNC + 4 (OFF → REVERB → DELAY → LOFI → DLY REV)` |
+| Effect pages | `FUNC + EDIT → FX / dt / Fb` |
+| Modulation pages | `FUNC + EDIT → MOD / rt / rS (Fo)` |
+| Filter live | `FUNC + TRANSPOSE (cutoff); FUNC + VELOCITY (resonance)` |
+| Toggle scale | `FUNC + SAVE` |
+| HOLD | `FUNC + OCTAVE +` |
+| HOLD key behavior | `FUNC + OCTAVE −` |
+| Chain settings | `FUNC + EDIT → CR` |
+| Split/layer | `FUNC + EDIT → PA / Pb / PC` |
+| Save program | `SAVE` |
+| Save pattern | `WRITE / FUNC + MEMORY (per documented workflow)` |
+
+## Extended-page order
+
+`P → C → GL → HU → OC → SC → tn → MOD → rt → rS → FX → dt → Fb → dr → Mu → rA → ti → CR → PA → Pb → PC`
+
+## Where edits are stored
+
+| Program (SAVE) | Pattern (WRITE) |
+|---|---|
+| Engine, operator waves, filter, filter LFOs | Steps, motion, parts, effects, filter motion |
+
+> **Known issue:** Some live FM → Pd switches can freeze the unit. Stop playback and release notes before changing on affected presets.
