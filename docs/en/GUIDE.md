@@ -1,4 +1,38 @@
-# STROMBOLI 1.30 — user guide
+# STROMBOLI 1.30.1 — User Manual
+
+**Alternative firmware for Korg volca fm2 · English edition · 1 December 2026**
+
+> **Independent, unofficial firmware. Only for the second-generation Korg volca fm2.** Never install on first-generation volca fm. Back up programs and patterns before updating. Firmware-update WAV files contain **data**, not music: connect them to **SYNC IN**, never to speakers or headphones.
+
+## Read this first: version and safety
+
+This manual documents the full feature set introduced through STROMBOLI **1.30**, with the **1.30.1 maintenance changes** identified below. The detailed sections that follow preserve the original 1.30 documentation, including its original display examples and historical build filenames; consult the actual release archive for the exact 1.30.1 WAV filename. Do **not** substitute a 1.30 WAV for a 1.30.1 installer.
+
+- **Confirmed on actual hardware:** DLY REV previously left a faint endless tail at feedback values below 100. The 1.30.1 correction removes that numerical residue; the standalone reverb remains unchanged.
+- **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
+- **Known issue:** changing from **some FM presets** to **Pd** while notes or a pattern are playing can cause flicker or a complete freeze. Avoid live FM → Pd switching for affected programs; select Pd with transport stopped and notes released as a precaution. Investigations continue.
+- The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## Navigate this documentation
+
+- [Full feature inventory](FEATURES.md)
+- [Quick reference / performance cheat sheet](QUICK_REFERENCE.md)
+- [Troubleshooting and known issues](TROUBLESHOOTING.md)
+- [Italian manual](../it/MANUALE.md)
+- [Technical SysEx specification](../SYSEX_STROMBOLI.md)
+
+## Understanding the signal path
+
+See [signal-path diagram](../diagrams/signal-path.svg), [the three synthesis engines](../diagrams/engines.svg), and [program/pattern storage](../diagrams/storage.svg).
+
+**Concept:** six voices shared between FM, VA, and Pd program engines → per-voice filter → shared chorus/phaser/tremolo → shared reverb/delay/LOFI/DLY REV → audio outputs. The original implementation has some engine/part-specific limitations; read the detailed sections below.
+
+---
+
+## Detailed reference (original STROMBOLI 1.30 guide, retained)
+
+> The following reference is intentionally retained from the project source rather than rewritten from assumptions. Its original release filenames, test-status wording and a few older effect menu descriptions describe **1.30**, not the 1.30.1 maintenance installer. Specifically, **DLY REV** is an additional FUNC+4/FX selection even where a historical list omits it; **EnGn also includes Pd** even where an old table says only FM/VA. Current release notes and the addendum above take precedence.
+
 
 Beta firmware patch for the Korg volca fm2 (second generation, with MIDI OUT), applied to the official firmware 1.12.
 Independent and unofficial: not a Korg release. 1.21 and 1.22 are tested on a real volca fm2 (November 2026); 1.23
