@@ -1,0 +1,27 @@
+# STROMBOLI 1.30.1 — Problemi noti e diagnosi
+
+## Freeze o flickering nel passaggio FM → Pd
+
+**Stato: ancora aperto.** Il blocco è stato osservato su uno strumento reale con **alcuni** preset FM, soprattutto mentre suonano tasti o pattern. Le correzioni del motore PD presenti nei sorgenti 1.30.1 non dimostrano che il freeze residuo sia risolto. Precauzione: interrompere PLAY, rilasciare le note e cambiare motore a voci inattive. Se il Volca si blocca, spegnere e riaccendere ed evitare di ripetere lo stesso passaggio durante l'esecuzione.
+
+Da verificare in successive indagini: conversione dei dati delle voci attive, indici delle forme d'onda, carico massimo CPU con effetti e polifonia. Il sovraccarico non è ancora una causa dimostrata.
+
+## DLY REV continua a suonare a volume quasi nullo
+
+Il difetto era presente nella 1.30 ed è stato confermato risolto sulla 1.30.1 provata sul Volca reale. Era legato all'arrotondamento dei campioni negativi nel feedback a 8 bit. Se si ripresenta, verificare di aver installato **il WAV effettivo della 1.30.1**, non quello della precedente 1.30. Il riverbero REVERB indipendente non presenta lo stesso percorso di feedback.
+
+## Errore di aggiornamento WAV
+
+Usare esclusivamente volca fm2 seconda generazione; alimentatore o pile nuove. Eseguire il backup dei programmi e pattern. Accendere tenendo **FUNC + PLAY**, collegare il lettore audio a **SYNC IN**, disattivare notifiche, equalizzazione, normalizzazione ed elaborazioni audio. In caso di `Err_xxxx`, ripetere dall'aggiornamento. I WAV sono dati: non riprodurli su casse o cuffie.
+
+## Click o rallentamenti con gli effetti
+
+La guida originale segnala come particolarmente pesante la combinazione phaser stereo a 8 stadi + riverbero. Provare 6/4 stadi o MONO; non è una dimostrazione che il freeze Pd dipenda dal carico.
+
+## Backup SysEx incompleto
+
+I dump Korg standard non includono necessariamente tutti i blocchi di estensione STROMBOLI. Consultare [la specifica SysEx](../SYSEX_STROMBOLI.md) per il backup completo e l'ordine dei messaggi.
+
+## Segnalazione di un bug
+
+Annotare programma/pattern iniziale, motore, note suonate, numero di voci, effetti attivi, PLAY/STOP, sequenza di comandi e riproducibilità dopo riavvio. Conservare il preset problematico.
