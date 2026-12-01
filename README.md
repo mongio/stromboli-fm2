@@ -18,9 +18,16 @@ repeats, live chain capture, recording while a chain plays).
 > [LICENSING.md](LICENSING.md)); you can also build them yourself from the official Korg updater. Going back is always
 > possible with the official Korg 1.12 updater. Use at your own risk.
 
-Version **1.30** (lush plate reverb, DLY REV echo into the reverb, STROMBOLI SysEx for editors; 1.29: three parts: split and layer; per-voice filter and LFOs; FM operator waveforms; simple VA
+Version **1.30 source baseline**, with **1.30.1 maintenance fixes** in the current repository (lush plate reverb, DLY REV echo into the reverb, STROMBOLI SysEx for editors; 1.29: three parts: split and layer; per-voice filter and LFOs; FM operator waveforms; simple VA
 engine; Korg-style EDIT; effects and filter motion saved in the pattern; FUNC + 3 / 4 effect rotation), tested in the
 emulator only. 1.24 is the last version tested on a real volca fm2.
+
+### Source maintenance update 1.30.1 (December 2026)
+
+- **DLY REV**: fix the persistent near-silent repeat caused by signed 8-bit feedback quantization at settings below 100. Verified on a real volca fm2 by the project maintainer; feedback 100 retains its previous behavior.
+- **Pd**: correct the oscillator-wave index mapping and add a defensive bound check.
+- **Known issue (not fixed)**: changing from some FM presets to the Pd engine while playing can still cause display flicker or a complete freeze. Avoid live FM → Pd switching with those presets until this is resolved.
+- **Packaging status**: these fixes are now present in the source. The existing downloadable `FM2_1_30` WAV ZIP is the older 1.30 release and must **not** be presented as a 1.30.1 install file. Only label a new installer 1.30.1 after building and checking that actual binary.
 
 ## Download and install
 
