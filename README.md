@@ -41,6 +41,7 @@ The 1.30.1 source update and a verified 1.30.1 installable release are **not int
 ## Documentation
 
 - [Full English manual](docs/en/GUIDE.md) · [Manuale italiano](docs/it/MANUALE.md)
+- [English PDF manual](docs/pdf/STROMBOLI_1_30_1_MANUAL_EN.pdf) · [Manuale italiano PDF](docs/pdf/STROMBOLI_1_30_1_MANUALE_IT.pdf)
 - [Features EN](docs/en/FEATURES.md) · [Caratteristiche IT](docs/it/CARATTERISTICHE.md)
 - [Quick reference EN](docs/en/QUICK_REFERENCE.md) · [Guida rapida IT](docs/it/GUIDA_RAPIDA.md)
 - [Troubleshooting EN](docs/en/TROUBLESHOOTING.md) · [Problemi noti IT](docs/it/PROBLEMI_NOTI.md)
