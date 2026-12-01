@@ -1,0 +1,35 @@
+# STROMBOLI 1.30.1 — Guida rapida
+
+**Solo per volca fm2 di seconda generazione.**
+
+| Azione | Comando |
+|---|---|
+| Aprire pagine aggiuntive | `FUNC + EDIT` |
+| Cambiare pagina | `OCTAVE + / −` |
+| Modificare il valore | `VELOCITY slider` |
+| Modificare il programma | `EDIT → OPERATOR ± → PROGRAM knob → VELOCITY` |
+| Scegliere il motore | `EDIT → operator A → EnGn = FM / VA / Pd` |
+| Effetto modulazione | `FUNC + 3 (OFF → CHORUS → PHASER → TREMOLO)` |
+| Effetto ambiente/ritardo | `FUNC + 4 (OFF → REVERB → DELAY → LOFI → DLY REV)` |
+| Pagine effetti | `FUNC + EDIT → FX / dt / Fb` |
+| Pagine modulazione | `FUNC + EDIT → MOD / rt / rS (Fo)` |
+| Filtro dal vivo | `FUNC + TRANSPOSE (cutoff); FUNC + VELOCITY (resonance)` |
+| Attivare/disattivare scala | `FUNC + SAVE` |
+| Sustain virtuale | `FUNC + OCTAVE +` |
+| Comportamento HOLD | `FUNC + OCTAVE −` |
+| Impostazioni catena | `FUNC + EDIT → CR` |
+| Split/layer | `FUNC + EDIT → PA / Pb / PC` |
+| Salvare programma | `SAVE` |
+| Salvare pattern | `WRITE / FUNC + MEMORY (come descritto nel manuale)` |
+
+## Ordine pagine FUNC + EDIT
+
+`P → C → GL → HU → OC → SC → tn → MOD → rt → rS → FX → dt → Fb → dr → Mu → rA → ti → CR → PA → Pb → PC`
+
+## Dove si salvano le modifiche
+
+| Programma (SAVE) | Pattern (WRITE) |
+|---|---|
+| Motore, forme operatori, filtro, LFO filtro | Step, motion, parti, effetti, motion filtro |
+
+> **Problema noto:** Alcuni passaggi FM → Pd durante l'esecuzione possono bloccare il Volca. Con preset problematici interrompi PLAY e rilascia le note prima del cambio.
