@@ -1,0 +1,27 @@
+# STROMBOLI 1.30.1 — Troubleshooting and known issues
+
+## Freeze / display flicker while switching FM → Pd
+
+**Status: unresolved.** Reported on real hardware only with certain FM presets, especially when notes or sequences are playing. Source changes in 1.30.1 address Pd waveform mapping and bounds but do not establish that the remaining freeze is solved. Practical precaution: stop PLAY, release notes, and switch engines with no active voices. If the instrument hangs, power-cycle it and avoid repeating the same live transition; keep backups of programs and patterns.
+
+For developers, isolate the failing presets and examine (a) active-voice kernel/state transition, (b) per-operator waveform indices, and (c) worst-case CPU load with effects and six voices. A CPU limit alone has **not** been proven to be the root cause.
+
+## DLY REV has a low-level echo that does not fade
+
+This behavior was reported in 1.30 and confirmed fixed in the tested 1.30.1. The underlying issue is a quantization limit cycle in negative 8-bit feedback samples. If it persists, verify that the *actual* 1.30.1 installer rather than an older 1.30 WAV was installed. REVERB alone has an independent reverb path.
+
+## Update WAV fails
+
+Use the second-generation FM2 only; power with an adapter or fresh batteries. Back up programs/patterns. Enter the updater by holding **FUNC + PLAY** during power-up, connect playback output only to **SYNC IN**, disable computer notifications, EQ, normalization or sound enhancements. If the display reports `Err_xxxx`, retry from update mode with the correct release WAV. Never play updater WAV data through speakers or headphones.
+
+## Loud clicks, slow response or effect overload
+
+The existing source guide identifies 8-stage stereo phaser combined with reverb as a heavy configuration. Try 6/4 stages or MONO. This workaround is not a diagnosis of the Pd switching freeze.
+
+## SysEx backup omissions
+
+Standard Korg dumps may not include STROMBOLI extension blocks for filters, LFOs, effects and pattern motion. Follow [the SysEx specification](../SYSEX_STROMBOLI.md) for extension blocks in addition to the Korg dump. Preserve the order described in that protocol document.
+
+## Reporting a reproducible issue
+
+Record the starting program/pattern, FM/VA/Pd setting, active notes/polyphony, effect types, transport PLAY/STOP, exact control sequence, and whether the same behavior reproduces after a restart. Keep the problematic preset for investigation.
