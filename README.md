@@ -11,6 +11,12 @@
 | [Latest GitHub release](https://github.com/mongio/stromboli-fm2/releases/latest) | [English manual](docs/en/GUIDE.md) · [Manuale italiano](docs/it/MANUALE.md) | [Features](docs/en/FEATURES.md) · [Caratteristiche](docs/it/CARATTERISTICHE.md) |
 | [English quick reference](docs/en/QUICK_REFERENCE.md) | [Guida rapida italiana](docs/it/GUIDA_RAPIDA.md) | [Known issues](docs/en/TROUBLESHOOTING.md) · [Problemi noti](docs/it/PROBLEMI_NOTI.md) |
 
+## STROMBOLI web editor
+
+**[Open / download the STROMBOLI editor (HTML)](editor/stromboli_editor.html)**
+
+The editor is still included in the repository at `editor/stromboli_editor.html`. Download the HTML file and open it in a browser to use the standalone editor. It was never removed; the link disappeared from the homepage when the README was reorganized.
+
 ## Feature overview
 
 - **Three synthesis engines:** classic six-operator FM, a compact VA synthesizer, and Pd phase distortion with Casio CZ-inspired waveforms.
