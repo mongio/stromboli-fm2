@@ -1,0 +1,42 @@
+name: Build STROMBOLI documentation PDFs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "docs/en/GUIDE.md"
+      - "docs/it/MANUALE.md"
+      - "docs/build_pdfs.py"
+      - ".github/workflows/docs-pdf.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PDF dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install 'mistune>=3,<4' 'weasyprint>=62,<67'
+      - name: Build manuals
+        run: python docs/build_pdfs.py
+      - name: Publish PDFs in docs/pdf
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/pdf/STROMBOLI_1_30_1_MANUAL_EN.pdf docs/pdf/STROMBOLI_1_30_1_MANUALE_IT.pdf
+          if git diff --cached --quiet; then
+            echo "PDFs unchanged"
+          else
+            git commit -m "docs: publish generated bilingual PDF manuals [skip ci]"
+            git push
+          fi
