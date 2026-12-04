@@ -434,7 +434,7 @@ def verify_block_edit(original,patched):
     need(a.data(EXT_LIVE,EXT_N) == build_patch.EXT_DEFAULT,'Live block not default')
     edit(a,6,0x27)
     for _ in range(60): a.call(0x20012978,(E,1))
-    need(a.data(E+3,1)[0] == 0x27+len(EXT_DESC),'Step does not stop at the last parameter')
+    need(a.data(E+3,1)[0] == 0x41,'Step does not stop at the last parameter (1.31: dEPt)')
     shown = []
     for i,(name,mx,kind) in enumerate(EXT_DESC):
         edit(a,6,0x28+i)

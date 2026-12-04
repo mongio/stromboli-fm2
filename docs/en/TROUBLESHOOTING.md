@@ -1,8 +1,8 @@
-# STROMBOLI 1.30.1 — Troubleshooting and known issues
+# STROMBOLI 1.31 — Troubleshooting and known issues
 
 ## Freeze / display flicker while switching FM → Pd
 
-**Status: unresolved.** Reported on real hardware only with certain FM presets, especially when notes or sequences are playing. Source changes in 1.30.1 address Pd waveform mapping and bounds but do not establish that the remaining freeze is solved. Practical precaution: stop PLAY, release notes, and switch engines with no active voices. If the instrument hangs, power-cycle it and avoid repeating the same live transition; keep backups of programs and patterns.
+**Status: unresolved.** Reported on real hardware only with certain FM presets, especially when notes or sequences are playing. Source changes in 1.30.1 address Pd waveform mapping and bounds but do not establish that the remaining freeze is solved. Practical precaution: stop PLAY, release notes, and switch engines with no active voices. Finding from the 1.31 tests (emulator, estimate = instructions + 2 × taken branches): the heaviest combinations already present in 1.30.1 exceed the 4311-cycle budget on single samples — six Pd voices with every operator on, SYNC+FM, filter with two LFOs, 8-stage phaser and reverb peak at about 4400 cycles (average 4131); with DLY REV the average is about 4190 and peaks about 4480; VA with DLY REV peaks about 4480. Overload is still not a proven cause of the FM → Pd freeze. If the instrument hangs, power-cycle it and avoid repeating the same live transition; keep backups of programs and patterns.
 
 For developers, isolate the failing presets and examine (a) active-voice kernel/state transition, (b) per-operator waveform indices, and (c) worst-case CPU load with effects and six voices. A CPU limit alone has **not** been proven to be the root cause.
 

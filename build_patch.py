@@ -1,4 +1,4 @@
-"""Build the experimental 1.30 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','STRM 1.30',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31  ',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -235,6 +235,14 @@ EXT_BANK = 0x2001B400           # 1.28 blocks of the 64 programs (64 x 48 = 0x20
 EXT_DEFAULT = bytes([0x53,1, 0,80,20,63,0,64,127,40,50,0, 0,60,0,0,0,2, 1,40,0,2,0,4,
                      0,1,7,64,50, 0,0,1,4,55,50,0,1]+[0]*11)
 SRAM_TO_LOGICAL = 0x1E000-0x20010000
+# 1.31 glide: blob in the free tail of section ff12 (copied by the loader to
+# 0x20006000; Korg data ends at 0x2000EF27), state in ITCM, ISR stub in ITCM
+GLIDE_BLOB = 0x2000EF40
+GLIDE_LIMIT = 0x2000FFF0
+GLIDE_TO_LOGICAL = 0x14000-0x20006000
+GLIDE_STATE = 0x3890           # 112 bytes: counter, PRNG, notes per part, drift per voice
+GLIDE_ISR = 0x174C             # ITCM stub before the modulation call (original FF padding)
+VOICE_LOOP = (0x11C6,0x1216)   # Korg voice loop rewritten in place (same length)
 
 
 def symbols(obj,base):
@@ -248,12 +256,54 @@ def symbols(obj,base):
     return table
 
 
+def assemble_glide():
+    import subprocess,tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        obj = Path(tmp)/'g.o'; binary = Path(tmp)/'g.bin'
+        subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7',
+                        '-filetype=obj',str(BASE/'src/fm2_131_glide.S'),'-o',str(obj)],check=True)
+        relocs = subprocess.run(['llvm-readobj','-r',str(obj)],check=True,
+                                capture_output=True,text=True).stdout
+        if 'R_ARM' in relocs:
+            raise ValueError('Unexpected relocations in the glide blob')
+        subprocess.run(['llvm-objcopy','-O','binary','--only-section=.text',
+                        str(obj),str(binary)],check=True)
+        return binary.read_bytes(),symbols(obj,GLIDE_BLOB)
+
+
+def assemble_itcm_131(gl_tick):
+    """ISR stub (GLIDE_ISR) and the rewritten Korg voice loop."""
+    import subprocess,tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp)/'i.S'; obj = Path(tmp)/'i.o'
+        src.write_text(f'.equ GL_TICK, {gl_tick|1:#x}\n'+(BASE/'src/fm2_131_itcm.S').read_text())
+        subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7',
+                        '-filetype=obj',str(src),'-o',str(obj)],check=True)
+        relocs = subprocess.run(['llvm-readobj','-r',str(obj)],check=True,
+                                capture_output=True,text=True).stdout
+        if 'R_ARM' in relocs:
+            raise ValueError('Unexpected relocations in the ITCM pieces')
+        out = []
+        for sec in ('.text.isr','.text.loop'):
+            b = Path(tmp)/(sec[1:]+'.bin')
+            subprocess.run(['llvm-objcopy','-O','binary','--only-section='+sec,str(obj),str(b)],check=True)
+            out.append(b.read_bytes())
+        return tuple(out)
+
+
+def glide_state():
+    st = bytearray(112)
+    struct.pack_into('<I',st,4,0x2545F491)     # PRNG seed
+    return bytes(st)
+
+
 def assemble_sram(itcm_symbols):
     import subprocess,tempfile
     with tempfile.TemporaryDirectory() as tmp:
         inc = Path(tmp)/'itcm_symbols.inc'
         inc.write_text(''.join(f'.equ {n}, {v|1:#x}\n' for n,v in sorted(itcm_symbols.items())
-                               if not n.startswith(('tr_','table'))))
+                               if not n.startswith(('tr_','table')))+
+                       ''.join(f'.equ {n}, {v:#x}\n' for n,v in sorted(GLIDE_EQUS.items())))
         obj = Path(tmp)/'s.o'; binary = Path(tmp)/'s.bin'
         subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7','-I',tmp,
                         '-filetype=obj',str(BASE/'src/fm2_129_sram.S'),'-o',str(obj)],check=True)
@@ -365,7 +415,19 @@ def build():
     code = assemble()
     if CODE_ADDRESS+len(code) > FILT_STATE:
         raise ValueError('ITCM code overlaps the sequencer state')
-    global SRAM_SYMBOLS
+    global SRAM_SYMBOLS,GLIDE_SYMBOLS,GLIDE_EQUS
+    glide,GLIDE_SYMBOLS = assemble_glide()
+    if GLIDE_BLOB+len(glide) > GLIDE_LIMIT:
+        raise ValueError('Glide blob too large')
+    gt = list(capstone.Cs(capstone.CS_ARCH_ARM,capstone.CS_MODE_THUMB|capstone.CS_MODE_MCLASS).disasm(glide[:16],GLIDE_BLOB))
+    if len(gt) != 4 or any(i.size != 4 or i.mnemonic != 'b.w' for i in gt):
+        raise ValueError('Glide entry table is not four B.W instructions')
+    GLIDE_EQUS = {'GL_ON':GLIDE_BLOB|1,'GL_TICK':(GLIDE_BLOB+4)|1,'GL_CC':(GLIDE_BLOB+8)|1,
+                  'GL_EXT_DESC':GLIDE_SYMBOLS['ext_desc'],'GL_EXT_NAMES':GLIDE_SYMBOLS['ext_names'],
+                  'GL_EXT_NAME_AT':GLIDE_SYMBOLS['ext_name_at']}
+    gl_isr,gl_loop = assemble_itcm_131(GLIDE_BLOB+4)
+    if len(gl_loop) != VOICE_LOOP[1]-VOICE_LOOP[0]:
+        raise ValueError('Rewritten voice loop has a different length')
     sram,SRAM_SYMBOLS = assemble_sram(ITCM_SYMBOLS)
     if SRAM_BLOB+len(sram) > SRAM_LIMIT:
         raise ValueError('SRAM blob too large')
@@ -391,7 +453,8 @@ def build():
                  (CHAIN_NAMES,''.join(CHAIN_TEXT).encode()),
                  (MOD_TABLE,phaser_table()),(MOD_STATE,mod_state()),
                  (SEQX_STATE,seqx_state()),(MULTI_STATE,multi_state()),(FILT_STATE,filt_state()),
-                 (WAVE_STATE,bytes(16))]
+                 (WAVE_STATE,bytes(16)),
+                 (GLIDE_STATE,glide_state()),(GLIDE_ISR,gl_isr)]
     lo,hi = ITCM_TO_LOGICAL+NOTE_MAPS[0],ITCM_TO_LOGICAL+NOTE_MAPS[1]
     if logical[lo:hi] != b'\xff'*(hi-lo):
         raise ValueError('Note map area is not original FF padding')
@@ -454,7 +517,9 @@ def build():
         (ITCM_TO_LOGICAL+AUDIO_LITERAL,struct.pack('<I',0x1461),struct.pack('<I',0x2059)),
         (TOGGLE_LITERAL,struct.pack('<I',0x20C8B7),struct.pack('<I',0x205D)),
         # 1.22 modulation effect: audio ISR chorus literal
-        (ITCM_TO_LOGICAL+CHORUS_LITERAL,struct.pack('<I',0x12AD),struct.pack('<I',0x2061))]
+        (ITCM_TO_LOGICAL+CHORUS_LITERAL,struct.pack('<I',0x12AD),struct.pack('<I',0x2061)),   # 1.31: gl_on points it to GLIDE_ISR while a voice glides
+        # 1.31 glide: the Korg voice loop adds the glide offset of the voice
+        (ITCM_TO_LOGICAL+VOICE_LOOP[0],logical[ITCM_TO_LOGICAL+VOICE_LOOP[0]:ITCM_TO_LOGICAL+VOICE_LOOP[1]],gl_loop)]
     # 1.19 chain blob in flash
     flash,flash_symbols = assemble_flash(SRAM_SYMBOLS)
     if FLASH_BLOB+len(flash) > FLASH_LIMIT:
@@ -488,8 +553,8 @@ def build():
         (0x20012A2C+SRAM_TO_LOGICAL,bytes.fromhex('08b50346'),hook_branch(0x20012A2C,SRAM_SYMBOLS['edit_set'],4)),
         (0x200101D4+SRAM_TO_LOGICAL,bytes.fromhex('38b50446'),hook_branch(0x200101D4,SRAM_SYMBOLS['edit_text'],4)),
         # 1.28: engine = parameter 0x27 of ALL (step limit 0x26 -> 0x27), kernel of the voice
-        (0x20012982+SRAM_TO_LOGICAL,bytes.fromhex('2629'),bytes.fromhex('3d29')),
-        (0x20012986+SRAM_TO_LOGICAL,bytes.fromhex('2621'),bytes.fromhex('3d21')),
+        (0x20012982+SRAM_TO_LOGICAL,bytes.fromhex('2629'),bytes.fromhex('4129')),
+        (0x20012986+SRAM_TO_LOGICAL,bytes.fromhex('2621'),bytes.fromhex('4121')),
         (0xDFA8,thumb_bl(0x20DFA8,0x204578),thumb_bl(0x20DFA8,0x209C)),
         # 1.28: STROMBOLI block of the program (filter, effects): load, save,
         # journal sector build and load
@@ -515,6 +580,10 @@ def build():
         for site in (0x208C7C,0x208CCE,0x209144,0x2092AE)]
     patched = bytearray(logical)
     patched[fl:fl+len(flash)] = flash
+    gl = GLIDE_BLOB+GLIDE_TO_LOGICAL
+    if logical[gl-0x18:GLIDE_LIMIT+GLIDE_TO_LOGICAL] != b'\xff'*(GLIDE_LIMIT-GLIDE_BLOB+0x18):
+        raise ValueError('Glide blob area is not original FF padding')
+    patched[gl:gl+len(glide)] = glide
     patched[sl:sl+len(sram)] = sram
     # 1.28: blocks of the live program and of the 64 programs, defaults
     el = EXT_LIVE+SRAM_TO_LOGICAL
@@ -561,6 +630,7 @@ def build():
     allowed = {0x420D}
     allowed.update(range(fl,fl+len(flash)))
     allowed.update(range(sl,sl+len(sram)))
+    allowed.update(range(gl,gl+len(glide)))
     allowed.update(range(PAT_LIVE+SRAM_TO_LOGICAL,0x2001C000+SRAM_TO_LOGICAL))
     for at,body in additions:
         allowed.update(range(ITCM_TO_LOGICAL+at,ITCM_TO_LOGICAL+at+len(body)))
@@ -584,6 +654,7 @@ def build():
               'original_logical_sha256':sha(logical),'patched_logical_sha256':sha(patched),
               'code_bytes':len(code),'code_range':[hex(CODE_ADDRESS),hex(CODE_ADDRESS+len(code))],
               'sram_code_bytes':len(sram),'sram_range':[hex(SRAM_BLOB),hex(SRAM_BLOB+len(sram))],
+              'glide_bytes':len(glide),'glide_range':[hex(GLIDE_BLOB),hex(GLIDE_BLOB+len(glide))],
               'text_tables':hex(TEXT_ADDRESS),'state':hex(STATE_ADDRESS),
               'changed_byte_count':len(changed),
               'hooks':[{'offset':hex(at),'before':b.hex(),'after':a.hex()} for at,b,a in hooks],

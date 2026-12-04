@@ -705,15 +705,11 @@ fc_tick:
     asrs r1, r6, #13
     add r0, r1, r0, asr #15
     ssat r0, #16, r0
-    /* 1.30.1: prevent a negative -1 LSB limit cycle in DLY REV feedback.
-     * Retain the former conversion when feedback is 100. */
-    cmp r0, #0
-    bpl fc_quantize
+    /* Signed 8-bit truncation toward zero for Fb < 100: avoid -1 LSB lock. */
     ldrb r1, [r4, #6]
     cmp r1, #100
-    beq fc_quantize
-    add r0, r0, #255
-fc_quantize:
+    it ne
+    addne.w r0, r0, r0, lsr #24  @ after SSAT16: add 255 if negative, else 0
     asrs r0, r0, #8
     strb r0, [r3, r2]
     adds r2, #1

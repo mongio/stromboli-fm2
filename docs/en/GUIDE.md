@@ -1,6 +1,6 @@
-# STROMBOLI 1.30.1 — User Manual
+# STROMBOLI 1.31 — User Manual
 
-**Alternative firmware for Korg volca fm2 · English edition · 1 December 2026**
+**Alternative firmware for Korg volca fm2 · English edition · 4 December 2026**
 
 > **Independent, unofficial firmware. Only for the second-generation Korg volca fm2.** Never install on first-generation volca fm. Back up programs and patterns before updating. Firmware-update WAV files contain **data**, not music: connect them to **SYNC IN**, never to speakers or headphones.
 
@@ -12,6 +12,30 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
 - **Known issue:** changing from **some FM presets** to **Pd** while notes or a pattern are playing can cause flicker or a complete freeze. Avoid live FM → Pd switching for affected programs; select Pd with transport stopped and notes released as a precaution. Investigations continue.
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31 — Glide (portamento), DRIFT and depth
+
+Glide makes the pitch slide from one note to the next. It is set in **EDIT, page A, after L2dv**, and is saved in the program with SAVE, so every preset has its own glide.
+
+| Display | Parameter | Values |
+|---|---|---|
+| `GLId` | mode | `OF` off · `On` always · `LE` legato · `dr` drift |
+| `GLti` | time to reach the note | `00` none · `01` = 5 ms … `99` = 3 s |
+| `GLcU` | curve | `ti` constant time · `SP` constant rate (GLti = one octave) |
+| `dEPt` | pitch instability, in every mode | `00`–`99` |
+
+- **On:** every note starts from the last note played (in the same part) and slides to its own pitch. It also works polyphonically: in a chord every voice starts from the note before, so the chord "rains" from the previous note.
+- **LE (legato):** glides only when another key is still held as the new note starts, like monophonic synths (Moog, TB-303). Detached notes do not glide. With the sequencer, use tied steps or long gates.
+- **dr (drift):** every note starts from a random pitch near its own and settles in GLti. `dEPt` sets how far (50 = up to one semitone above or below, 99 = two). In chords each voice arrives from a different direction: the chord blooms and the voices beat against each other.
+- **GLcU:** with `ti` the glide always lasts GLti whatever the interval; with `SP` GLti is the time per octave, so a semitone is very quick and two octaves are slow, as on analogue synths.
+- **dEPt** (`00` = clean pitch as before): slow random drift of each voice while the note sounds, like analogue oscillators (up to about a quarter of a semitone at 99), so the voices beat against each other; with `OF` it is an "analogue drift" without portamento. With On and LE every slide is slightly different (time). With dr it is the starting distance. Above 50 the operators of the same voice are also detuned from each other at the start of each note (up to about 30 cents): FM becomes unstable and partly inharmonic, in VA and Pd OSC 1 and OSC 2 beat.
+- **MIDI** (volca channel, MIDI reception on): **CC 5** glide time, **CC 65** glide on/off (on = On if it was off; off = OF).
+
+Glide moves all the operators of the voice together (like the pitch EG), so the FM timbre does not change while the note slides.
+
+**Compatibility:** programs saved before 1.31 have glide off. The glide settings live in bytes 37–40 of the STROMBOLI program block, which were always 0: a program with glide remains valid on 1.30.1, which simply ignores it. The DX7 part of the program is unchanged, so DX7 import is not affected (imported voices start with glide off).
+
+**CPU:** no cost with glide off. While a voice glides or drifts the load rises slightly (about 0.6% with all six voices drifting). Note found while testing 1.31: the heaviest 1.30.1 combinations (six voices of Pd or VA with every operator on, filter with two LFOs, 8-stage phaser and reverb or DLY REV) already exceed the per-sample budget on some samples in the emulator; if you get freezes or crackles with such settings, lighten the patch.
 
 ## Navigate this documentation
 
@@ -379,7 +403,7 @@ Operators 1–6: after the Korg parameters, `WAvE` (waveform). Page A, after the
 
 | Label | Setting |
 |---|---|
-| `EnGn` | engine: FM / VA |
+| `EnGn` | engine: FM / VA / Pd |
 | `FLtr` | filter: OF (off) LP bP HP |
 | `CUtF` `rESo` | cutoff, resonance |
 | `EnvA` | envelope amount (above 50 opens, below 50 closes) |
@@ -393,6 +417,7 @@ Operators 1–6: after the Korg parameters, `WAvE` (waveform). Page A, after the
 | `L1Sy` | sync to the tempo: OF / On |
 | `L1dv` | with sync: one cycle every 00=1 01=2 02=4 … 06=64 sixteenths |
 | `L2Fr` … `L2dv` | LFO 2 (destination also L1 = rate of LFO 1) |
+| `GLId` `GLti` `GLcU` `dEPt` | glide (1.31): mode, time, curve, depth — see "New in 1.31" |
 
 **Program** (SAVE): Korg parameters, waveforms, engine, filter and its LFOs. Programs saved by Korg or by earlier
 betas start with the filter off; a Korg program SysEx dump does not carry the filter (it goes back to the

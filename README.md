@@ -1,6 +1,6 @@
 # STROMBOLI — Alternative firmware for Korg volca fm2
 
-**The volca fm2, expanded.** Six-operator FM and alternative operator waveforms, Virtual Analog and Phase Distortion, per-voice filters and LFOs, expressive delays and modulation effects, a probability-based sequencer, generative tools, and flexible split/layer performance.
+**The volca fm2, expanded.** Six-operator FM and alternative operator waveforms, Virtual Analog and Phase Distortion, per-voice filters and LFOs, glide with analogue-style drift, expressive delays and modulation effects, a probability-based sequencer, generative tools, and flexible split/layer performance.
 
 > **Independent and unofficial. For second-generation Korg volca fm2 only.** Not for the first-generation volca fm. Back up data before installation.
 
@@ -15,12 +15,13 @@
 
 **[Open / download the STROMBOLI editor (HTML)](editor/stromboli_editor.html)**
 
-The editor is still included in the repository at `editor/stromboli_editor.html`. Download the HTML file and open it in a browser to use the standalone editor. It was never removed; the link disappeared from the homepage when the README was reorganized.
+Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engines, operators, filter, LFOs, glide), banks of 64, DX7 bank import, patterns (effects, filter motion, probability and conditions), backup and restore.
 
 ## Feature overview
 
 - **Three synthesis engines:** classic six-operator FM, a compact VA synthesizer, and Pd phase distortion with Casio CZ-inspired waveforms.
 - **Expanded sound design:** eight operator waves, per-voice LP/BP/HP filter, envelope, two LFOs, live cutoff and resonance with motion recording.
+- **Glide (1.31):** OFF / ON / LEGATO / DRIFT, constant time or constant rate, and a depth control for slow analogue-style drift, random starting pitches and operator detuning; saved per program, MIDI CC 5 / 65.
 - **Effects:** chorus, phaser and tremolo; lush stereo reverb, clean delay, dirty tape-like LOFI delay and 8-bit **DLY REV** into the plate reverb.
 - **Sequencer:** per-step probability and conditions, global probability, ratchet, microtiming, swing, directional playback and evolving scale-aware note mutation.
 - **Performance:** extended arpeggios with MIDI OUT, 15 scales, HOLD, humanize, octave variation, free pattern chaining, three-part split/layer with shared six-voice allocation.
@@ -28,11 +29,11 @@ The editor is still included in the repository at `editor/stromboli_editor.html`
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.30.1 — maintenance status
+## Version 1.31 (test release)
 
-**DLY REV:** a faint repeat that previously persisted indefinitely below feedback 100 is corrected; this fix has been confirmed on a real volca fm2. **Pd:** waveform index corrections have been made, but **certain live FM → Pd switches can still freeze the device**. See [Known issues](docs/en/TROUBLESHOOTING.md).
+**New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Verified in the emulator only: see [tests](docs/en/TESTS_1_31.txt) · [prove](docs/PROVE_1_31.txt).
 
-The 1.30.1 source update and a verified 1.30.1 installable release are **not interchangeable**. Use only a WAV explicitly supplied as the correct build for your intended version. Do not install an earlier 1.30 WAV expecting these fixes.
+**Also included (1.30.1):** DLY REV without the endless faint tail (confirmed on hardware) and Pd waveform-index fixes. **Known issue:** switching some FM presets to Pd while playing can still freeze the device; see [Known issues](docs/en/TROUBLESHOOTING.md), which also lists the heaviest effect/engine combinations that exceed the CPU budget on single samples.
 
 ## Install, back up, recover
 
@@ -47,12 +48,13 @@ The 1.30.1 source update and a verified 1.30.1 installable release are **not int
 ## Documentation
 
 - [Full English manual](docs/en/GUIDE.md) · [Manuale italiano](docs/it/MANUALE.md)
-- [English PDF manual](docs/pdf/STROMBOLI_1_30_1_MANUAL_EN.pdf) · [Manuale italiano PDF](docs/pdf/STROMBOLI_1_30_1_MANUALE_IT.pdf)
+- [English PDF manual](docs/pdf/STROMBOLI_1_31_MANUAL_EN.pdf) · [Manuale italiano PDF](docs/pdf/STROMBOLI_1_31_MANUALE_IT.pdf)
 - [Features EN](docs/en/FEATURES.md) · [Caratteristiche IT](docs/it/CARATTERISTICHE.md)
 - [Quick reference EN](docs/en/QUICK_REFERENCE.md) · [Guida rapida IT](docs/it/GUIDA_RAPIDA.md)
 - [Troubleshooting EN](docs/en/TROUBLESHOOTING.md) · [Problemi noti IT](docs/it/PROBLEMI_NOTI.md)
 - [Firmware architecture diagrams](docs/diagrams/engines.svg) · [Signal path](docs/diagrams/signal-path.svg) · [Save model](docs/diagrams/storage.svg)
 - [STROMBOLI SysEx specification](docs/SYSEX_STROMBOLI.md)
+- [Repository files](docs/en/REPOSITORY_FILES.md) · [File del repository](docs/CARTELLA_TECNICA.md) · [Older versions (archive)](docs/archivio/)
 
 ## Development and licensing
 

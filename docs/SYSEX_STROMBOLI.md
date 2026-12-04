@@ -14,7 +14,7 @@ F0 7D 53 54 01 cmd type num [dati] F7
   - `02` blocco del pattern nello slot `num` (0–15)
   - `03` blocco del pattern in uso (`num` = 0); suona subito
 - `dati`: il blocco impacchettato 7 su 8 come nei dump Korg (un byte con i bit alti, poi fino a 7 byte).
-- Blocco del programma, 48 byte: `0 'S'  1 versione 1  2–11 filtro  12–17 LFO 1  18–23 LFO 2  24–46 0
+- Blocco del programma, 48 byte: `0 'S'  1 versione 1  2–11 filtro  12–17 LFO 1  18–23 LFO 2  24–36 riservati, 37 GLId 38 GLti 39 GLcU 40 dEPt (glide, 1.31: 0 nei blocchi più vecchi = glide spento), 41–46 0
   47 controllo = (somma 0..46) ^ 0xA5`.
 - Blocco del pattern, 52 byte: `0 'P'  1 versione 1  2–6 FX  7–14 MOD  15 flag motion  16–31 taglio per step
   32–47 risonanza per step  48–50 0  51 controllo = (somma 0..50) ^ 0x5A`.

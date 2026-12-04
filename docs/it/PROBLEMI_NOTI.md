@@ -1,10 +1,10 @@
-# STROMBOLI 1.30.1 — Problemi noti e diagnosi
+# STROMBOLI 1.31 — Problemi noti e diagnosi
 
 ## Freeze o flickering nel passaggio FM → Pd
 
 **Stato: ancora aperto.** Il blocco è stato osservato su uno strumento reale con **alcuni** preset FM, soprattutto mentre suonano tasti o pattern. Le correzioni del motore PD presenti nei sorgenti 1.30.1 non dimostrano che il freeze residuo sia risolto. Precauzione: interrompere PLAY, rilasciare le note e cambiare motore a voci inattive. Se il Volca si blocca, spegnere e riaccendere ed evitare di ripetere lo stesso passaggio durante l'esecuzione.
 
-Da verificare in successive indagini: conversione dei dati delle voci attive, indici delle forme d'onda, carico massimo CPU con effetti e polifonia. Il sovraccarico non è ancora una causa dimostrata.
+Da verificare in successive indagini: conversione dei dati delle voci attive, indici delle forme d'onda, carico massimo CPU con effetti e polifonia. Il sovraccarico non è ancora una causa dimostrata, ma nelle prove della 1.31 (emulatore, stima istruzioni + 2 × salti) le combinazioni più pesanti già presenti nella 1.30.1 superano il budget di 4311 cicli su singoli campioni: sei voci Pd con tutti gli operatori, SYNC+FM, filtro con due LFO, phaser a 8 stadi e riverbero arrivano a picchi di circa 4400 cicli (media 4131); con DLY REV media circa 4190 e picchi circa 4480; VA con DLY REV picchi circa 4480.
 
 ## DLY REV continua a suonare a volume quasi nullo
 

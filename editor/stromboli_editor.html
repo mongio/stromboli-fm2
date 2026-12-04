@@ -86,6 +86,8 @@ tr:hover{background:#2a221b;cursor:pointer}
   <div class="card"><h2>Operatori</h2><div class="ops" id="ops"></div></div>
   <div class="card"><h2>Filtro (per voce, nel programma)</h2><div class="grid" id="gFilter"></div></div>
   <div class="card"><h2>LFO del filtro</h2><div class="grid" id="gLfo"></div></div>
+  <div class="card"><h2>Glide (1.31, nel programma)</h2><div class="grid" id="gGlide"></div>
+    <p class="hint">On: dalla nota precedente. LE: solo con un tasto ancora premuto. dr: da un'intonazione a caso (dEPt 50 = ±1 semitono). dEPt in tutti i modi: deriva lenta delle voci, sopra 50 anche gli operatori si scordano tra loro. Con la 1.30.1 questi valori vengono ignorati.</p></div>
   <div class="card"><h2>LFO e pitch EG (Korg)</h2><div class="grid" id="gKlfo"></div></div>
 </section>
 <!-- ================= BANCO ================= -->
@@ -132,7 +134,7 @@ tr:hover{background:#2a221b;cursor:pointer}
 <!-- ================= INFO ================= -->
 <section id="info" class="tab">
   <div class="card"><h2>Come si usa</h2>
-  <p>Collega l'uscita MIDI del computer al MIDI IN del volca fm2 e, per leggere, il MIDI OUT del volca all'ingresso del computer. Usa Chrome o Edge (Safari non ha il MIDI). Il volca deve avere STROMBOLI 1.30 o successivo: le versioni precedenti ignorano i messaggi STROMBOLI (filtro, LFO, effetti, motion).</p>
+  <p>Collega l'uscita MIDI del computer al MIDI IN del volca fm2 e, per leggere, il MIDI OUT del volca all'ingresso del computer. Usa Chrome o Edge (Safari non ha il MIDI). Il volca deve avere STROMBOLI 1.30 o successivo: le versioni precedenti ignorano i messaggi STROMBOLI (filtro, LFO, effetti, motion). Il glide (GLId, GLti, GLcU, dEPt) suona dalla 1.31: la 1.30.1 accetta il blocco e lo ignora.</p>
   <p>Un programma si invia in due messaggi: il dump Korg (parametri FM, forme d'onda, motore) e il blocco STROMBOLI (filtro e LFO), in quest'ordine. Un pattern: dump Korg del pattern, poi il blocco degli effetti e del motion.</p>
   <p>"Invia al programma in uso" fa sentire subito il suono senza salvarlo; per tenerlo usa "Scrivi nello slot" (o SAVE sul volca). I file .json salvati qui contengono tutto (anche i 12 byte Korg del programma che l'editor non tocca).</p>
   <p class="hint">Formato dei messaggi STROMBOLI: docs/SYSEX_STROMBOLI.md nel repository.</p></div>
@@ -288,6 +290,12 @@ function buildProgram(){
     W(choice(l,'L'+n+'to destinazione',dests,B(o+3),SB(o+3)));W(choice(l,'L'+n+'Sy sincronia',['OF','On'],B(o+4),SB(o+4)));
     W(field(l,'L'+n+'dv divisione (sync)',0,6,B(o+5),SB(o+5),v=>'1/'+(16>>Math.min(v,4))+(v>4?' x'+(1<<(v-4)):'')));
   }
+  const gl=$('gGlide');gl.innerHTML='';
+  const glMs=v=>v===0?'nessuno':(t=>t<1000?Math.round(t)+' ms':(t/1000).toFixed(2)+' s')(5*Math.pow(600,(v-1)/98));
+  W(choice(gl,'GLId modo',['OF spento','On sempre','LE legato','dr drift'],()=>P.block[37]&3,SB(37)));
+  W(field(gl,'GLti tempo',0,99,B(38),SB(38),glMs));
+  W(choice(gl,'GLcU curva',['ti tempo fisso','SP per ottava'],()=>P.block[39]&1,SB(39)));
+  W(field(gl,'dEPt instabilità',0,99,B(40),SB(40)));
   buildOps();
 }
 let opWidgets=[];

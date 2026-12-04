@@ -62,6 +62,7 @@ def _beta(minor):
     return p.read_bytes() if p.exists() else None
 BETAS={m:_beta(m) for m in range(13,30)}
 BETA_113,BETA_114,BETA_115,BETA_116,BETA_117,BETA_118,BETA_119,BETA_120,BETA_121,BETA_122,BETA_123,BETA_124,BETA_125,BETA_126,BETA_127,BETA_128,BETA_129=(BETAS[m] for m in range(13,30))
+BETAS[30] = _beta(30)  # starting image from the user's 1.30 WAV
 SKIPPED=[f'1.{m}' for m,v in BETAS.items() if v is None]
 
 def check_update_guards(original,beta,install,restore):
@@ -208,7 +209,7 @@ def main():
     core.main(include_transport=False)
     base_report=json.loads((BASE/'reports/patch_verification.json').read_text())
     need(base_report['patched_logical_sha256']==sha(beta),'Core suite used another image')
-    report={'release':'FM2 1.30','physical_hardware_tested':False,
+    report={'release':'FM2 1.31 TEST','physical_hardware_tested':False,
             'beta_logical_sha256':sha(beta),'original_logical_sha256':sha(original),
             'groups':base_report['groups'].copy(),'status':'IN_PROGRESS',
             'files':manifest['install_and_restore_files']}
@@ -238,7 +239,7 @@ def main():
         def up(image=image,minor=minor):
             actual,result=install_transition(image,install,beta,True)
             need(actual==beta,f'1.{minor} -> 1.30 install mismatch');return result
-        task(f'release/actual_beta_1_{minor}_to_beta_1_30_WAV_FSK_install_boot_panel',up)
+        task(f'release/actual_beta_1_{minor}_to_1_31_TEST_WAV_FSK_install_boot_panel',up)
     def back():
         actual,result=install_transition(forward['actual'],restore,original)
         need(actual==original,'Restoration was not byte-identical to original 1.12')

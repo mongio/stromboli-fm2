@@ -1,4 +1,4 @@
-# STROMBOLI 1.30.1 — Guida rapida
+# STROMBOLI 1.31 — Guida rapida
 
 **Solo per volca fm2 di seconda generazione.**
 
@@ -13,6 +13,7 @@
 | Effetto ambiente/ritardo | `FUNC + 4 (OFF → REVERB → DELAY → LOFI → DLY REV)` |
 | Pagine effetti | `FUNC + EDIT → FX / dt / Fb` |
 | Pagine modulazione | `FUNC + EDIT → MOD / rt / rS (Fo)` |
+| Glide (1.31) | `EDIT → operator A → GLId (OF / On / LE / dr), GLti, GLcU, dEPt`; MIDI CC 5 tempo, CC 65 on/off |
 | Filtro dal vivo | `FUNC + TRANSPOSE (cutoff); FUNC + VELOCITY (resonance)` |
 | Attivare/disattivare scala | `FUNC + SAVE` |
 | Sustain virtuale | `FUNC + OCTAVE +` |

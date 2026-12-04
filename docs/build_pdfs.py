@@ -16,7 +16,7 @@ CSS_TEXT = """
     size: A4;
     margin: 20mm 17mm 19mm;
     @bottom-center {
-        content: "STROMBOLI 1.30.1 • " counter(page);
+        content: "STROMBOLI 1.31 • " counter(page);
         font: 9px "DejaVu Sans", sans-serif;
         color: #64707b;
     }
@@ -41,8 +41,8 @@ img { max-width: 100%; }
 """
 md = mistune.create_markdown(plugins=["table", "strikethrough", "url"])
 items = [
-    ("docs/en/GUIDE.md", "STROMBOLI_1_30_1_MANUAL_EN.pdf", "en"),
-    ("docs/it/MANUALE.md", "STROMBOLI_1_30_1_MANUALE_IT.pdf", "it"),
+    ("docs/en/GUIDE.md", "STROMBOLI_1_31_MANUAL_EN.pdf", "en"),
+    ("docs/it/MANUALE.md", "STROMBOLI_1_31_MANUALE_IT.pdf", "it"),
 ]
 for source_name, pdf_name, lang in items:
     source = ROOT / source_name

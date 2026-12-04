@@ -1,6 +1,6 @@
-# STROMBOLI 1.30.1 — Manuale utente
+# STROMBOLI 1.31 — Manuale utente
 
-**Firmware alternativo per Korg volca fm2 · Edizione italiana · 1 dicembre 2026**
+**Firmware alternativo per Korg volca fm2 · Edizione italiana · 4 dicembre 2026**
 
 > **Firmware indipendente, non ufficiale. Solo per il Korg volca fm2 di seconda generazione.** Non installarlo sul volca fm di prima generazione. Esegui il backup di programmi e pattern prima di aggiornare. I file WAV di aggiornamento contengono **dati**, non musica: collegali esclusivamente a **SYNC IN**, mai a casse o cuffie.
 
@@ -12,6 +12,30 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
 - **Problema noto:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, il display può sfarfallare oppure lo strumento può bloccarsi completamente. Con i programmi interessati evita il passaggio FM → Pd durante l'esecuzione; per prudenza ferma il sequencer e rilascia le note prima di selezionare Pd. L'indagine è ancora in corso.
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31 — Glide (portamento), DRIFT e dEPt
+
+Il glide fa scivolare l'intonazione da una nota all'altra. Si regola in **EDIT, pagina A, dopo L2dv** e si salva nel programma con SAVE: ogni preset ha il suo glide.
+
+| Display | Parametro | Valori |
+|---|---|---|
+| `GLId` | modo | `OF` spento · `On` sempre · `LE` legato · `dr` drift |
+| `GLti` | tempo per arrivare alla nota | `00` nessuno · `01` = 5 ms … `99` = 3 s |
+| `GLcU` | curva | `ti` tempo costante · `SP` velocità costante (GLti = un'ottava) |
+| `dEPt` | instabilità dell'intonazione, in tutti i modi | `00`–`99` |
+
+- **On:** ogni nota parte dall'ultima nota suonata (della stessa parte) e scivola fino alla sua. Funziona anche in polifonia: in un accordo ogni voce parte dalla nota prima, quindi l'accordo "piove" dalla nota precedente.
+- **LE (legato):** scivola solo se un altro tasto è ancora premuto quando parte la nota nuova, come sui synth monofonici (Moog, TB-303). Note staccate: nessun glide. Col sequencer servono step legati o gate lunghi.
+- **dr (drift):** ogni nota parte da un'intonazione a caso vicina alla sua e ci arriva in GLti. `dEPt` decide quanto lontano (50 = fino a un semitono sopra o sotto, 99 = due). Negli accordi ogni voce arriva da una parte diversa: l'accordo "sboccia" e le voci battono tra loro.
+- **GLcU:** con `ti` il glide dura sempre GLti, qualunque sia l'intervallo; con `SP` GLti è il tempo per un'ottava: un semitono è rapidissimo, due ottave sono lente, come nei synth analogici.
+- **dEPt** (`00` = intonazione pulita come sempre): deriva lenta e casuale di ogni voce mentre la nota suona, come gli oscillatori analogici (fino a circa un quarto di semitono a 99), con battimenti tra le voci; con `OF` è un "drift analogico" senza portamento. Con On e LE ogni scivolata è un po' diversa (tempo). Con dr è la distanza di partenza. Sopra 50, all'inizio di ogni nota anche gli operatori della stessa voce si scordano tra loro (fino a circa 30 cent): in FM il timbro diventa instabile, a tratti inarmonico; in VA e Pd OSC 1 e OSC 2 battono.
+- **MIDI** (canale del volca, ricezione MIDI attiva): **CC 5** tempo del glide, **CC 65** glide acceso/spento (acceso = On se era spento; spento = OF).
+
+Il glide sposta tutti gli operatori della voce insieme (come il pitch EG): il timbro FM non cambia mentre la nota scivola.
+
+**Compatibilità:** i programmi salvati prima della 1.31 hanno il glide spento. Le impostazioni stanno nei byte 37–40 del blocco STROMBOLI del programma, che erano sempre a 0: un programma con il glide resta valido anche con la 1.30.1, che lo ignora. La parte DX7 del programma non cambia, quindi l'importazione DX7 non è toccata (le voci importate partono con il glide spento).
+
+**Processore:** nessun costo con il glide spento. Mentre una voce scivola o deriva il carico sale di poco (circa lo 0,6% con tutte e sei le voci in drift). Nota emersa nelle prove della 1.31: le combinazioni più pesanti della 1.30.1 (sei voci Pd o VA con tutti gli operatori accesi, filtro con due LFO, phaser a 8 stadi e riverbero o DLY REV) superano già nell'emulatore il budget di alcuni campioni; se con impostazioni così senti blocchi o crepitii, alleggerisci il suono.
 
 ## Orientarsi nella documentazione
 
@@ -251,7 +275,7 @@ Operatori 1–6: dopo i parametri Korg compare `WAvE` (forma d'onda). Pagina A, 
 
 | Etichetta | Regolazione |
 |---|---|
-| `EnGn` | motore: FM / VA |
+| `EnGn` | motore: FM / VA / Pd |
 | `FLtr` | filtro: OF (spento) LP bP HP |
 | `CUtF` `rESo` | cutoff, risonanza |
 | `EnvA` | quantità di inviluppo (sopra 50 apre, sotto 50 chiude) |
@@ -265,6 +289,7 @@ Operatori 1–6: dopo i parametri Korg compare `WAvE` (forma d'onda). Pagina A, 
 | `L1Sy` | sincronizzazione al tempo: OF / On |
 | `L1dv` | con sync: un ciclo ogni 00=1 01=2 02=4 … 06=64 sedicesimi |
 | `L2Fr` … `L2dv` | LFO 2 (la destinazione comprende anche L1 = velocità dell'LFO 1) |
+| `GLId` `GLti` `GLcU` `dEPt` | glide (1.31): modo, tempo, curva, instabilità — vedi "Novità della 1.31" |
 
 **Programma** (SAVE): parametri Korg, forme d'onda, motore, filtro e relativi LFO. I programmi salvati da Korg o da beta precedenti partono con filtro disattivato; un dump SysEx di programma Korg non include il filtro (che torna ai valori predefiniti), e nemmeno un'importazione DX7.
 

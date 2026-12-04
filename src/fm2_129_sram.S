@@ -80,9 +80,9 @@ sram_unused:
 .macro PD_SEG a, b
     lsr r0, \a, #8
     lsr r4, \b, #8
-    lsl r0, r0, #15
+    lsls r0, r0, #15
     udiv r0, r0, r4
-    lsl r0, r0, #8
+    lsls r0, r0, #8
 .endm
 /* r1 = x (Q24): saw warp, knee m = 0.5 - 0.49 d -> r0 = y (Q24) */
 .macro PD_SAWWARP
@@ -110,12 +110,12 @@ sram_unused:
 pd_osc:
     push {r4}
     subs r0, #5                   @ expected PD oscillator index 0..4
-    cmp r0, #4                    @ 1.30.1 defensive bound for unexpected indices
-    it hi
-    movhi r0, #4
+    cmp r0, #3
+    bhs pd_re                     @ rE, including higher or underflowed indices
+    .balign 4
     tbb [pc, r0]
 pd_tab:
-    .byte (pd_sa-pd_tab)/2, (pd_sq-pd_tab)/2, (pd_pu-pd_tab)/2, (pd_re-pd_tab)/2, (pd_re-pd_tab)/2
+    .byte (pd_sa-pd_tab)/2, (pd_sq-pd_tab)/2, (pd_pu-pd_tab)/2
     .align 1
 pd_re:
     /* resonant: cosine at (1 + 15 d) x the pitch under a falling saw window */
@@ -126,8 +126,7 @@ pd_re:
     umull r0, r2, r1, r2
     lsr r0, r0, #16
     orr r0, r0, r2, lsl #16
-    PD_COS
-    ubfx r1, r5, #0, #24
+    PD_COS                        @ preserves the 24-bit phase in r1
     rsb r1, r1, #0x1000000
     smull r4, r2, r0, r1
     lsr r4, r4, #24
@@ -5517,6 +5516,11 @@ mg_ctrl:
     ldr r1, [sp]
     ldr r2, [sp, #4]
     bl filt_start
+    /* 1.31: glide of the voice (r0 voice, r1 note << 8) */
+    mov r0, r4
+    ldr r1, [sp]
+    ldr r12, =GL_ON
+    blx r12
     pop {r2, r3, r4, pc}
 
 /* Entry of 0x00209870 (r0 source, r1 note): the native note-off releases
@@ -5680,6 +5684,12 @@ mm_ours:
     beq mm_cutoff
     cmp r0, #71
     beq mm_reso
+    /* 1.31: CC 5 glide time, CC 65 glide on / off */
+    ldrb r1, [r5, #2]
+    ldr r12, =GL_CC
+    blx r12
+    cmp r0, #0xFF
+    beq mm_cc_done
     cmp r0, #1
     bne mm_notes
     ldrb r0, [r5, #2]
@@ -5693,6 +5703,7 @@ mm_reso:
 mm_filter:
     ldrb r1, [r5, #2]
     bl filt_set
+mm_cc_done:
     pop {r4, r5, r6, r7, r8, pc}
 mm_touch:
     ldrb r0, [r5, #1]
@@ -6978,10 +6989,8 @@ wv_va_notosc:
     sub r1, r6, #0x50
     cmp r7, r1
     bne wv_va_nonosc1
-    /* 1.30.1: OSC1 in Pd must use wave+5, not wave+1+5. */
-    cmp r4, #0
-    beq wv_va_put
-    subs r0, #1
+    /* The audio kernel subtracts one from this record before va_osc.
+     * VA records 1..5 become shapes 0..4; PD records 6..10 become 5..9. */
     add r0, r0, r4
     b wv_va_put
 wv_va_nonosc1:
@@ -7394,10 +7403,10 @@ ete_raw:
     strb r1, [r4, #8]
     pop {r4, r5, r6, r7, pc}
 ete_name:
-    adr r0, ext_name_at
+    ldr r0, =GL_EXT_NAME_AT
     subs r2, #2
     ldrb r0, [r0, r2]
-    adr r1, ext_names
+    ldr r1, =GL_EXT_NAMES
     add r0, r0, r1
     add r0, r0, r7, lsl #1
     adds r1, r4, #7
@@ -7700,46 +7709,16 @@ ext_defaults:
  * parameters 0x28..0x4A. Descriptor: name (3), block byte, max, kind
  * (0 number, 1 -63..+63, 2.. names, 9 feedback 100 / LOFI 120). */
 .equ EXT_FIRST, 0x28
-.equ EXT_LAST, 0x3D
+.equ EXT_LAST, 0x41
 /* 1.29: name (4), block byte, max, kind (0 0..99, 1 0..99 with 50 = 0,
  * 2..5 names of 2 characters, 6 raw number) */
-ext_desc:
-    .ascii "FLtr"; .byte 2, 3, 2
-    .ascii "CUtF"; .byte 3, 127, 0
-    .ascii "rESo"; .byte 4, 127, 0
-    .ascii "EnvA"; .byte 5, 126, 1
-    .ascii "FAtK"; .byte 6, 127, 0
-    .ascii "FdEC"; .byte 7, 127, 0
-    .ascii "FSUS"; .byte 8, 127, 0
-    .ascii "FrEL"; .byte 9, 127, 0
-    .ascii "FtrK"; .byte 10, 100, 0
-    .ascii "FvEL"; .byte 11, 127, 0
-    .ascii "L1Fr"; .byte 12, 5, 3
-    .ascii "L1rt"; .byte 13, 127, 0
-    .ascii "L1dP"; .byte 14, 127, 0
-    .ascii "L1to"; .byte 15, 3, 4
-    .ascii "L1Sy"; .byte 16, 1, 5
-    .ascii "L1dv"; .byte 17, 6, 6
-    .ascii "L2Fr"; .byte 18, 5, 3
-    .ascii "L2rt"; .byte 19, 127, 0
-    .ascii "L2dP"; .byte 20, 127, 0
-    .ascii "L2to"; .byte 21, 4, 4
-    .ascii "L2Sy"; .byte 22, 1, 5
-    .ascii "L2dv"; .byte 23, 6, 6
-ext_names:
-    .ascii "OFLPbPHP"              @ 2 filter type
-    .ascii "SitrSUSdSqSH"          @ 3 LFO wave
-    .ascii "CurEAMXFL1"            @ 4 LFO destination
-    .ascii "OFOn"                  @ 5
-    .align 2
-ext_name_at:
-    .byte 0, 8, 20, 30
-    .align 2
-
+/* 1.31: the descriptors, ext_names and ext_name_at are in the glide blob
+ * (src/fm2_131_glide.S, symbols GL_EXT_DESC, GL_EXT_NAMES, GL_EXT_NAME_AT),
+ * with GLId GLti GLcU dEPt (block bytes 37..40) after L2dv. */
 /* r1 = parameter (0x28..) -> r0 = descriptor */
 ext_param:
     sub r1, r1, #EXT_FIRST
-    adr r0, ext_desc
+    ldr r0, =GL_EXT_DESC
     rsb r1, r1, r1, lsl #3
     add r0, r0, r1
     bx lr

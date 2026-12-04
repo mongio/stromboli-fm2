@@ -1,0 +1,50 @@
+# Note tecniche 1.31: glide, DRIFT e dEPt
+
+## Dove sta l'intonazione
+
+Ogni operatore Korg suona l'intonazione `record +8 + r6`, in unità logaritmiche (`1 << 24` = un'ottava): `record +8` è l'intonazione dell'operatore calcolata all'avvio della voce (rapporto, detune, nota), `r6` è lo scarto della voce (pitch EG + LFO di intonazione) calcolato a ogni campione nel ciclo delle voci ITCM `0x10DA` (il pitch EG sta in `[ip+0x20]`, l'LFO si somma a `0x1212`). VA e Pd usano lo stesso codice (`va_body`).
+
+## Glide nel ciclo delle voci (costo zero)
+
+- Il ciclo `0x11C6..0x1215` (80 byte, 24 istruzioni) è riscritto al suo posto dal builder: stessa lunghezza, stesso numero di istruzioni, stesso lavoro, in più `r6 += G` con `G = [ip+0x18]` (scarto di glide della voce).
+- Lo spazio viene da due costanti codificate più corte: `mov.w r4,#1; lsl.w r4,r4,#24` → `mov.w r4,#0x1000000`; `mov.w r0,#1; sub.w r3,r5,r0,lsl #23` → `sub.w r3,r5,#0x800000`. Nessun salto Korg entra nella zona (solo il `bhs` interno, ricalcolato).
+- I byte `+0x18..+0x1F` dell'intestazione della voce non sono mai letti né scritti da Korg (prova con valori sentinella: audio identico, valori intatti). `+0x18` = G, `+0x1C` = D (coefficiente di decadimento). Con il glide spento restano 0: la RAM è identica a Korg (le prove della 1.14 confrontano la RAM con la 1.12).
+
+## Decadimento e drift nell'interrupt (solo quando serve)
+
+- Il literal ITCM `0x0238` della chiamata di modulazione (dalla 1.22 `0x2061` = `mod_audio`) punta allo stub `GL_ISR` (ITCM `0x174C`, riempimento FF originale) **solo mentre una voce scivola o deriva**: lo imposta `gl_on`, lo rimette `gl_tick` alla fine di un giro senza voci attive. Con il glide spento il costo è zero.
+- `GL_ISR`: conta i campioni (stato `0x3890 +0`) e ogni 4 campioni chiama `gl_tick`, poi salta a `mod_audio` come prima (r0, r1 passano intatti; r2, r3, r12 sono liberi nel punto di chiamata).
+- `gl_tick`: una voce per chiamata (ogni voce ogni 24 campioni, circa 2 kHz): `G -= G·D >> 32`. Glide finito a 2 cent: G = 0, oppure con dEPt il decadimento lento del drift (`D = 5150870`, τ ≈ 0,4 s) e una spinta casuale ad ogni giro (processo di Ornstein-Uhlenbeck, ampiezza `dEPt·296`).
+- Tabella `gl_dtab` (100 valori): `D = 2^32 (1 − e^(−24/τ))`, `τ = T/3` a 50 kHz, `T = 5 ms · 600^((t−1)/98)` (tempo per arrivare); GLti 0 = nessun glide.
+
+## Avvio della nota (gl_on)
+
+- Chiamato da `multi_gain` (SRAM, BL a `0x0020E79E`, dopo ogni avvio di voce Korg e dopo `filt_start`) con la voce e la nota (`note << 8`).
+- Blocco del programma della voce: parte A = `ext_live`, parti b e C = `ext_bank` del programma della parte (`MULTI + parte·16`).
+- Note per parte (stato `0x3890 +0x10`): ultima e precedente. Stessa nota mentre un'altra voce la tiene (voci per nota, unison) = stesso evento: parte dalla nota prima.
+- ON: `G = (nota di partenza − nota) · 2^24 / 3072`. LEGATO: solo se un record voce (`0x2000330C + i·0x34`, stato 1) tiene un'altra nota. DRIFT: G casuale, ±1 semitono a dEPt 50.
+- Curva SP: `D · 12 / max(1, semitoni)`. Con dEPt e ON/LEGATO: D ± fino al 39%.
+- dEPt > 50: scarto casuale di `record +8` di ogni operatore, fino a ±30 cent.
+- PRNG xorshift32 (stato `0x3890 +4`), mescolato con il contatore dei campioni a ogni nota.
+
+## Blocco del programma
+
+Byte 37 GLId, 38 GLti, 39 GLcU, 40 dEPt. Versione del blocco invariata (1): i byte 37–46 erano sempre 0, quindi i blocchi vecchi valgono glide spento e un blocco con il glide è valido anche per la 1.30.1.
+
+## Spazio
+
+- Blob `src/fm2_131_glide.S` nella coda libera della sezione ff12, copiata dal caricatore a `0x20006000` (dati Korg fino a `0x2000EF27`): `0x2000EF40..0x2000FFF0` (circa 1,5 KB usati su 4,2). Nessun riferimento alla coda nel firmware (come per la coda di ff13 usata dalla 1.22).
+- I descrittori EDIT del blocco (`ext_desc`, `ext_names`, `ext_name_at`) sono stati spostati qui dall'SRAM (piena), con le quattro voci nuove: GLId GLti GLcU dEPt dopo L2dv (limite del passo Korg `0x3D` → `0x41`).
+- Stato in ITCM `0x3890..0x38FF` (112 byte), stub in ITCM `0x174C`.
+- CC 5 / 65: `midi_multi` chiama `gl_cc` dopo i CC 74 / 71.
+
+## Carico del processore (emulatore, istruzioni + 2 × salti)
+
+| Caso | 1.30.1 | 1.31 glide spento | 1.31 dEPt 99 su 6 voci |
+|---|---|---|---|
+| Pd tutto acceso, filtro, 2 LFO, phaser 8, riverbero | 4131 / 4408 | uguale | 4156 / 4477 |
+| Pd come sopra, DLY REV | 4193 / 4478 | uguale | 4218 / 4531 |
+| VA SYNC+FM, DLY REV | 4136 / 4484 | uguale | 4162 / 4523 |
+| FM, DLY REV | 4032 / 4291 | uguale | 4057 / 4364 |
+
+(media / picco del singolo campione). I picchi della 1.30.1 superano già il budget di 4311 su singoli campioni nei casi più pesanti: da tenere presente per i blocchi Pd.

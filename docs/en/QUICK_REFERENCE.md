@@ -1,4 +1,4 @@
-# STROMBOLI 1.30.1 — Quick reference
+# STROMBOLI 1.31 — Quick reference
 
 **For the second-generation volca fm2 only.**
 
@@ -13,6 +13,7 @@
 | Space/time effect | `FUNC + 4 (OFF → REVERB → DELAY → LOFI → DLY REV)` |
 | Effect pages | `FUNC + EDIT → FX / dt / Fb` |
 | Modulation pages | `FUNC + EDIT → MOD / rt / rS (Fo)` |
+| Glide (1.31) | `EDIT → operator A → GLId (OF / On / LE / dr), GLti, GLcU, dEPt`; MIDI CC 5 time, CC 65 on/off |
 | Filter live | `FUNC + TRANSPOSE (cutoff); FUNC + VELOCITY (resonance)` |
 | Toggle scale | `FUNC + SAVE` |
 | HOLD | `FUNC + OCTAVE +` |

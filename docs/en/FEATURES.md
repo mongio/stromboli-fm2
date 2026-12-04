@@ -1,4 +1,4 @@
-# STROMBOLI 1.30.1 — Full feature inventory
+# STROMBOLI 1.31 — Full feature inventory
 
 **Scope:** STROMBOLI 1.30.1. Based on original source documentation for 1.30, plus maintainer-confirmed 1.30.1 delay fix. Not all combinations have been verified on hardware.
 
@@ -19,6 +19,7 @@
 | **Filter** | 12 dB per-voice LP / BP / HP with cutoff, resonance, envelope, tracking and velocity. | `EDIT → A → FLtr / CUtF / rESo` |
 | **Two filter LFOs** | Shapes, rates, depths, destinations and tempo sync. | `EDIT → A → L1… / L2…` |
 | **Live cutoff and resonance** | Panel shortcuts and MIDI CC 74 / 71; filter motion recorded per step. | `FUNC + TRANSPOSE / VELOCITY` |
+| **Glide (1.31)** | OFF / ON / LEGATO / DRIFT, time 5 ms – 3 s, constant time or constant rate, depth (dEPt: slow analogue-style drift, random start in DRIFT, operator detune above 50); saved in the program; MIDI CC 5 / 65. | `EDIT → A → GLId / GLti / GLcU / dEPt` |
 
 ## Effects
 
