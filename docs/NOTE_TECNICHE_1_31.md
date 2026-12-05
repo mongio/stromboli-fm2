@@ -48,3 +48,21 @@ Byte 37 GLId, 38 GLti, 39 GLcU, 40 dEPt. Versione del blocco invariata (1): i by
 | FM, DLY REV | 4032 / 4291 | uguale | 4057 / 4364 |
 
 (media / picco del singolo campione). I picchi della 1.30.1 superano già il budget di 4311 su singoli campioni nei casi più pesanti: da tenere presente per i blocchi Pd.
+
+## 1.31.1: motore Pd più leggero
+
+Prova sullo strumento (1.31): Pd con il filtro acceso si blocca anche senza effetti, FM e VA no. Profilo nell'emulatore, 6 voci, filtro acceso: la stima (istruzioni + 2 × salti) dava Pd 4039 contro VA 3843, ma per campione il Pd eseguiva anche **7 UDIV** (fino a 12 cicli ciascuna sul Cortex-M7) e **216 istruzioni dalla SRAM** (VA: 0), costi che la stima non conta.
+
+- Nuovo `pd_itcm` in ITCM `0x1D10..0x1DFF` (240 byte, spazio libero dopo lo stato della catena); `va_osc` ci salta con `ldr pc, =0x1D11` al posto di `0x20016561`. Il `pd_osc` della 1.30 resta nell'SRAM, inutilizzato.
+- Ogni forma diventa una sola divisione `0,5 · num / den`: SA `x < m`: `x / m`, altrimenti `(x + 1 − 2m) / (1 − m)`; Sq `min(u, m)` (+ `m` nella seconda metà) `/ m`; PU `2x / m` o 0; rE senza divisione (finestra applicata dopo il coseno condiviso).
+- Divisione con reciproco: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 parole nel blob glide, `2^40 / i`), risultato `(num · R >> 32) << (clz − 7)`. Esatta per DCW 0; altrove al massimo +0,26 % alle ginocchia della fase, dove il coseno è piatto (audio: differenze da −50 a −85 dB, rE identica).
+- Profilo dopo: 0 istruzioni SRAM e 0 UDIV nell'oscillatore Pd; stima per campione quasi uguale (4045 con il filtro), il guadagno sul processore vero sono divisioni e accessi SRAM tolti.
+
+## 1.31.1: motore Pd più leggero
+
+Prova sullo strumento (1.31): Pd con il filtro acceso si blocca anche senza effetti, FM e VA no. Profilo nell'emulatore, 6 voci, filtro acceso: la stima (istruzioni + 2 × salti) dava Pd 4039 contro VA 3843, ma per campione il Pd eseguiva anche **7 UDIV** (fino a 12 cicli ciascuna sul Cortex-M7) e **216 istruzioni dalla SRAM** (VA: 0), costi che la stima non conta.
+
+- Nuovo `pd_itcm` in ITCM `0x1D10..0x1DFF` (240 byte, spazio libero dopo lo stato della catena); `va_osc` ci salta con `ldr pc, =0x1D11` al posto di `0x20016561`. Il `pd_osc` della 1.30 resta nell'SRAM, inutilizzato.
+- Ogni forma diventa una sola divisione `0,5 · num / den`: SA `x < m`: `x / m`, altrimenti `(x + 1 − 2m) / (1 − m)`; Sq `min(u, m)` (+ `m` nella seconda metà) `/ m`; PU `2x / m` o 0; rE senza divisione (finestra applicata dopo il coseno condiviso).
+- Divisione con reciproco: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 parole nel blob glide, `2^40 / i`), risultato `(num · R >> 32) << (clz − 7)`. Esatta per DCW 0; altrove al massimo +0,26 % alle ginocchia della fase, dove il coseno è piatto (audio: differenze da −50 a −85 dB, rE identica).
+- Profilo dopo: 0 istruzioni SRAM e 0 UDIV nell'oscillatore Pd; stima per campione quasi uguale (4045 con il filtro), il guadagno sul processore vero sono divisioni e accessi SRAM tolti.

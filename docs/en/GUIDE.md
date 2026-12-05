@@ -1,4 +1,4 @@
-# STROMBOLI 1.31 — User Manual
+# STROMBOLI 1.31.1 — User Manual
 
 **Alternative firmware for Korg volca fm2 · English edition · 4 December 2026**
 
@@ -12,6 +12,10 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
 - **Known issue:** changing from **some FM presets** to **Pd** while notes or a pattern are playing can cause flicker or a complete freeze. Avoid live FM → Pd switching for affected programs; select Pd with transport stopped and notes released as a precaution. Investigations continue.
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31.1 — Lighter Pd engine
+
+With the filter on, the Pd engine froze the volca even with no effects. In 1.31.1 the Pd oscillator runs from the processor's fast memory (ITCM), like VA, and no longer divides on every sample of every voice: it uses a table of reciprocals. The SA, Sq, PU and rE shapes sound as before (differences below -50 dB, identical with DCW at 0). Nothing else changed.
 
 ## New in 1.31 — Glide (portamento), DRIFT and depth
 

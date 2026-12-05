@@ -1,4 +1,4 @@
-# STROMBOLI 1.31: repository files
+# STROMBOLI 1.31.1: repository files
 
 Nothing here is needed to update the volca fm2: use the [release](https://github.com/mongio/stromboli-fm2/releases/latest) zip and the guide. Italian version: [`docs/CARTELLA_TECNICA.md`](../CARTELLA_TECNICA.md).
 
@@ -25,7 +25,7 @@ Nothing here is needed to update the volca fm2: use the [release](https://github
 | `src/fm2_129_sram.S` | Non-audio code in SRAM (0x200164B0) |
 | `src/fm2_129_flash.S` | Chain, MIDI and effect types in the pattern, in flash (0x0020FC40) |
 | `src/fm2_131_glide.S` | 1.31: glide, DRIFT, depth, CC 5 / 65, EDIT descriptors; in RAM at 0x2000EF40 (free tail of section ff12) |
-| `src/fm2_131_itcm.S` | 1.31: interrupt stub (0x174C) and the rewritten Korg voice loop (0x11C6, same length) |
+| `src/fm2_131_itcm.S` | 1.31: interrupt stub (0x174C) and the rewritten Korg voice loop (0x11C6, same length); 1.31.1: Pd oscillator in ITCM (0x1D10) without division |
 | `editor/stromboli_editor.html` | HTML editor (Chrome / Edge, Web MIDI) |
 
 ## Build and checks

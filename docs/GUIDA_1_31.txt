@@ -1,6 +1,6 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.1 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
-salvato nel programma. 1.30: riverbero nuovo ("lush"); SysEx STROMBOLI per l'editor;
+salvato nel programma. 1.31.1: motore Pd più leggero. 1.30: riverbero nuovo ("lush"); SysEx STROMBOLI per l'editor;
 VA semplice; EDIT con sigle come Korg; effetti e motion del filtro nel
 pattern; FUNC + 3 / 4 ruotano gli effetti; filtro per parte; otto forme
 d'onda per operatore; tre parti: split, layer, canali MIDI
@@ -26,6 +26,13 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.1:
+- Motore Pd più leggero per il processore: con il filtro acceso il Pd
+  bloccava il volca. L'oscillatore Pd ora gira dalla memoria veloce (ITCM)
+  come il VA e non fa più una divisione a ogni campione di ogni voce (usa
+  una tabella). Le forme SA, Sq, PU e rE suonano come prima (differenze
+  sotto i -50 dB, identiche con DCW a 0). Nient'altro è cambiato.
 
 1.31:
 - Glide (portamento) in EDIT, pagina A, dopo L2dv: GLId (OF / On / LE

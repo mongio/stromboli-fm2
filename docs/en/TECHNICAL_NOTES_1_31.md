@@ -44,3 +44,21 @@ Bytes 37 GLId, 38 GLti, 39 GLcU, 40 dEPt. Block version unchanged (1): bytes 37�
 | FM, DLY REV | 4032 / 4291 | same | 4057 / 4364 |
 
 The 1.30.1 peaks already exceed the 4311 budget on single samples in the heaviest cases.
+
+## 1.31.1: lighter Pd engine
+
+Instrument test (1.31): Pd with the filter on freezes even without effects; FM and VA do not. Emulator profile, 6 voices, filter on: estimate Pd 4039 vs VA 3843, but per sample Pd also ran **7 UDIV** (up to 12 cycles each on Cortex-M7) and **216 instructions from SRAM** (VA: 0), costs the estimate does not count.
+
+- New `pd_itcm` in ITCM `0x1D10..0x1DFF` (240 bytes, free space after the chain state); `va_osc` jumps there with `ldr pc, =0x1D11` instead of `0x20016561`. The 1.30 `pd_osc` stays in SRAM, unused.
+- Every shape is one division `0.5 · num / den` (SA, Sq, PU); rE needs none (its window is applied after the shared cosine).
+- Division by reciprocal: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 words in the glide blob, `2^40 / i`), result `(num · R >> 32) << (clz − 7)`. Exact for DCW 0; elsewhere at most +0.26 % at the knees of the phase, where the cosine is flat (audio differences −50 to −85 dB, rE identical).
+- After: no SRAM instructions and no UDIV in the Pd oscillator; the per-sample estimate is about the same (4045 with the filter): the gain on the real processor is the removed divisions and SRAM fetches.
+
+## 1.31.1: lighter Pd engine
+
+Instrument test (1.31): Pd with the filter on freezes even without effects; FM and VA do not. Emulator profile, 6 voices, filter on: estimate Pd 4039 vs VA 3843, but per sample Pd also ran **7 UDIV** (up to 12 cycles each on Cortex-M7) and **216 instructions from SRAM** (VA: 0), costs the estimate does not count.
+
+- New `pd_itcm` in ITCM `0x1D10..0x1DFF` (240 bytes, free space after the chain state); `va_osc` jumps there with `ldr pc, =0x1D11` instead of `0x20016561`. The 1.30 `pd_osc` stays in SRAM, unused.
+- Every shape is one division `0.5 · num / den` (SA, Sq, PU); rE needs none (its window is applied after the shared cosine).
+- Division by reciprocal: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 words in the glide blob, `2^40 / i`), result `(num · R >> 32) << (clz − 7)`. Exact for DCW 0; elsewhere at most +0.26 % at the knees of the phase, where the cosine is flat (audio differences −50 to −85 dB, rE identical).
+- After: no SRAM instructions and no UDIV in the Pd oscillator; the per-sample estimate is about the same (4045 with the filter): the gain on the real processor is the removed divisions and SRAM fetches.

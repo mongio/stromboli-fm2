@@ -1,12 +1,18 @@
-VOLCA FM2 1.31 — COSE DA PROVARE
+VOLCA FM2 1.31.1 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31":
+GL, tasto 16 = "ST 1.31.1":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+MOTORE Pd PIÙ LEGGERO (1.31.1)
+Pd con il filtro acceso (FLtr LP, risonanza alta), accordi di 6 note, senza effetti: nessun blocco:
+Come sopra con phaser e riverbero: nessun blocco né crepitio (annota se succede e con quali impostazioni):
+Pd con tutti gli operatori accesi e filtro, sequencer in PLAY: tempo regolare, display e LED stabili:
+Le forme SA, Sq, PU, rE suonano come nella 1.31 (DCW fermo e in movimento):
 
 GLIDE (1.31)
 EDIT, pagina A, dopo L2dv: GLId GLti GLcU dEPt, valori e nomi giusti (OF On LE dr, ti SP):

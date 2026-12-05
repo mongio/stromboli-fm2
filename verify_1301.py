@@ -1,10 +1,16 @@
-"""Regressions on the compiled 1.30.1 test payload, using the project's ARM fixture."""
+"""Regressions of the 1.30.1 fixes on the compiled payload (1.31: the Pd
+oscillator is the ITCM pd_itcm), using the project's ARM fixture."""
 import json
 from pathlib import Path
 
 import build_patch
 from verify_129 import E, ENGINE, LIVE, audio_panel, edit, isym, levels, mono, sym, va
 from unicorn.arm_const import UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R6
+
+
+def psym(name):
+    # 1.31: the Pd oscillator runs from the ITCM (pd_itcm, src/fm2_131_itcm.S)
+    return build_patch.PD_SYMBOLS[name.replace('pd_', 'p2_') if name != 'pd_osc' else 'pd_itcm']
 
 
 def check_shapes(image):
@@ -18,7 +24,7 @@ def check_shapes(image):
         assert machine.get32(ENGINE + 0x234) == min(wave, 4) + 6
         seen = set()
         for name in set(targets):
-            machine.hook(sym(name), lambda name=name: seen.add(name))
+            machine.hook(psym(name), lambda name=name: seen.add(name))
         samples = mono(machine, 128)
         assert any(samples) and seen == {expected}, (wave, seen, expected)
     return targets
@@ -27,11 +33,11 @@ def check_shapes(image):
 def check_dispatch_guard(image):
     machine = audio_panel(image)
     for name in ('pd_sa', 'pd_sq', 'pd_pu', 'pd_re'):
-        machine.hook(sym(name), lambda name=name: machine.stop(name))
+        machine.hook(psym(name), lambda name=name: machine.stop(name))
     inputs = [0, 4, 5, 6, 7, 8, 9, 10, 255, 0xFFFFFFFF]
     expected = {5: 'pd_sa', 6: 'pd_sq', 7: 'pd_pu'}
     for shape in inputs:
-        machine.call(sym('pd_osc'), (shape,))
+        machine.call(psym('pd_osc'), (shape,))
         assert machine.reason == expected.get(shape, 'pd_re'), (shape, machine.reason)
     return len(inputs)
 

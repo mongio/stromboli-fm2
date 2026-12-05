@@ -293,11 +293,53 @@ def verify_cpu_131(original, patched):
     return res
 
 
+def verify_pd_itcm(original, patched):
+    """1.31 Pd lighter: pd_itcm (ITCM, no division) gives the 1.30 shapes of
+    the SRAM pd_osc (still in the image, unused) within 0.4 % of full scale
+    over phases x DCW x shapes (exact for DCW 0); a Pd voice with the filter
+    runs no SRAM code and no UDIV in the oscillator."""
+    from unicorn.arm_const import UC_ARM_REG_R3, UC_ARM_REG_R5, UC_ARM_REG_R10
+    from verify_129 import sym
+    import verify_126 as v126
+    a = audio_machine(patched)
+    new = build_patch.PD_SYMBOLS['pd_itcm'] | 1
+    old = sym('pd_osc') | 1
+    worst = {}
+    level = 0x1000000
+    for shape in (5, 6, 7, 8):
+        for d in (0, 0x100000, 0x400000, 0x800000, 0xC00000, 0x1000000):
+            err = 0
+            for ph in range(0, 1 << 24, 1 << 15):
+                out = []
+                for fn in (old, new):
+                    a.u.reg_write(UC_ARM_REG_R5, ph); a.u.reg_write(UC_ARM_REG_R10, d)
+                    out.append(s32(a.call(fn, (shape, 0, 0, level)) & 0xFFFFFFFF))
+                err = max(err, abs(out[0] - out[1]))
+                if d == 0:
+                    need(abs(out[0] - out[1]) <= 64, 'DCW 0 not exact: shape %d phase %d' % (shape, ph))
+            worst['%d/%x' % (shape, d)] = err
+    need(max(worst.values()) <= 0.004 * (1 << 24), 'Pd shapes apart: %r' % worst)
+    # a Pd voice with the filter: no SRAM, no UDIV in the oscillator
+    b = audio_machine(patched)
+    pr = bytearray(levels(va(b.data(LIVE, 128), [0, 0, 0, 0, 0, 0], 0), [1, 4])); pr[110] |= 0x40
+    b.u.mem_write(LIVE, bytes(pr))
+    v126.setf(b, typ=1, cut=60, res=90, amt=100, att=20, dec=60, sus=80, rel=40, kt=50, ve=60)
+    for i in range(6): b.call(0x20E864, (i, 48 + 7 * i, 127))
+    hits = {'old': 0, 'new': 0}
+    lo_old = sym('pd_osc'); lo_new = build_patch.PD_ITCM[0]
+    b.hook(lo_old, lambda: hits.__setitem__('old', hits['old'] + 1))
+    b.hook(lo_new, lambda: hits.__setitem__('new', hits['new'] + 1))
+    render_isr(b, 200)
+    need(hits['old'] == 0 and hits['new'] >= 6 * 200, 'Pd path: %r' % hits)
+    return {'max_error_q24': max(worst.values()), 'per_case': worst, 'calls': hits}
+
+
 TASKS = [('v131/glide_off_identical', verify_off_identical),
          ('v131/glide_modes', verify_modes),
          ('v131/drift_depth', verify_drift_depth),
          ('v131/edit_cc_block', verify_edit_cc),
          ('v131/parts', verify_parts),
+         ('v131/pd_itcm', verify_pd_itcm),
          ('v131/cpu', verify_cpu_131)]
 
 

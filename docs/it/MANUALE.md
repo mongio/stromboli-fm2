@@ -1,4 +1,4 @@
-# STROMBOLI 1.31 — Manuale utente
+# STROMBOLI 1.31.1 — Manuale utente
 
 **Firmware alternativo per Korg volca fm2 · Edizione italiana · 4 dicembre 2026**
 
@@ -12,6 +12,10 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
 - **Problema noto:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, il display può sfarfallare oppure lo strumento può bloccarsi completamente. Con i programmi interessati evita il passaggio FM → Pd durante l'esecuzione; per prudenza ferma il sequencer e rilascia le note prima di selezionare Pd. L'indagine è ancora in corso.
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31.1 — Motore Pd più leggero
+
+Con il filtro acceso il motore Pd bloccava il volca anche senza effetti. Nella 1.31.1 l'oscillatore Pd gira dalla memoria veloce del processore (ITCM), come il VA, e non esegue più una divisione a ogni campione di ogni voce: usa una tabella di reciproci. Le forme SA, Sq, PU e rE suonano come prima (differenze sotto i -50 dB, identiche con DCW a 0). Il resto del firmware non è cambiato.
 
 ## Novità della 1.31 — Glide (portamento), DRIFT e dEPt
 

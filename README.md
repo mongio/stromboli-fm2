@@ -29,11 +29,13 @@ Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engin
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.31 (test release)
+## Version 1.31.1 (test release)
 
-**New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Verified in the emulator only: see [tests](docs/en/TESTS_1_31.txt) · [prove](docs/PROVE_1_31.txt).
+**New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Glide tested on the instrument (1.31).
 
-**Also included (1.30.1):** DLY REV without the endless faint tail (confirmed on hardware) and Pd waveform-index fixes. **Known issue:** switching some FM presets to Pd while playing can still freeze the device; see [Known issues](docs/en/TROUBLESHOOTING.md), which also lists the heaviest effect/engine combinations that exceed the CPU budget on single samples.
+**1.31.1:** lighter Pd engine — with the filter on, Pd froze the volca on 1.31. The Pd oscillator now runs from ITCM like VA and no longer divides on every sample; the shapes sound the same. To be tested on the instrument: see [tests](docs/en/TESTS_1_31.txt) · [prove](docs/PROVE_1_31.txt).
+
+**Also included (1.30.1):** DLY REV without the endless faint tail (confirmed on hardware) and Pd waveform-index fixes. **Known issue (1.31):** Pd froze with the filter on, and switching some FM presets to Pd while playing could freeze the device; 1.31.1 targets the Pd load. See [Known issues](docs/en/TROUBLESHOOTING.md).
 
 ## Install, back up, recover
 

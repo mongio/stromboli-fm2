@@ -209,7 +209,7 @@ def main():
     core.main(include_transport=False)
     base_report=json.loads((BASE/'reports/patch_verification.json').read_text())
     need(base_report['patched_logical_sha256']==sha(beta),'Core suite used another image')
-    report={'release':'FM2 1.31 TEST','physical_hardware_tested':False,
+    report={'release':'FM2 1.31.1 TEST','physical_hardware_tested':False,
             'beta_logical_sha256':sha(beta),'original_logical_sha256':sha(original),
             'groups':base_report['groups'].copy(),'status':'IN_PROGRESS',
             'files':manifest['install_and_restore_files']}
@@ -239,7 +239,7 @@ def main():
         def up(image=image,minor=minor):
             actual,result=install_transition(image,install,beta,True)
             need(actual==beta,f'1.{minor} -> 1.30 install mismatch');return result
-        task(f'release/actual_beta_1_{minor}_to_1_31_TEST_WAV_FSK_install_boot_panel',up)
+        task(f'release/actual_beta_1_{minor}_to_1_31_1_TEST_WAV_FSK_install_boot_panel',up)
     def back():
         actual,result=install_transition(forward['actual'],restore,original)
         need(actual==original,'Restoration was not byte-identical to original 1.12')

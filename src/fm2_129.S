@@ -1525,7 +1525,7 @@ va_osc:
     beq va_sin
     cmp r0, #5
     blo va_saw
-    ldr pc, =0x20016561           @ 1.30 PD shapes 5..9: pd_osc (SRAM table)
+    ldr pc, =0x1D11               @ 1.31 PD shapes 5..9: pd_itcm (ITCM, src/fm2_131_itcm.S)
 va_pwm:
     /* width from OP4: 50 % .. 6 % */
     mov r2, #0x70

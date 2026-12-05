@@ -1,12 +1,18 @@
-VOLCA FM2 1.31 — THINGS TO TEST
+VOLCA FM2 1.31.1 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
 
 INSTALL
 uPdatE, SYS_000...SYS_100, End:
-GL, key 16 = "ST 1.31":
+GL, key 16 = "ST 1.31.1":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+LIGHTER Pd ENGINE (1.31.1)
+Pd with the filter on (FLtr LP, high resonance), 6-note chords, no effects: no freeze:
+As above with phaser and reverb: no freeze or crackle (note the settings if it happens):
+Pd with every operator on and the filter, sequencer in PLAY: steady tempo, display and LEDs stable:
+Shapes SA, Sq, PU, rE sound as in 1.31 (DCW still and moving):
 
 GLIDE (1.31)
 EDIT, page A, after L2dv: GLId GLti GLcU dEPt, right values and names (OF On LE dr, ti SP):
