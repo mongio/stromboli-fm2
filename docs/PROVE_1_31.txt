@@ -1,12 +1,17 @@
-VOLCA FM2 1.31.1 — COSE DA PROVARE
+VOLCA FM2 1.31.2 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.1":
+GL, tasto 16 = "ST 1.31.2":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+EDIT IN TONDO (1.31.2)
+PARAMETER indietro dal primo parametro di un operatore: va a WAvE; avanti da WAvE: torna al primo:
+In pagina A indietro dalla prima voce: dEPt, poi GLcU, GLti, GLId; avanti da dEPt: prima voce:
+OPERATOR - da 1: va in A; OPERATOR + da A: torna a 1; gli altri passi come prima:
 
 MOTORE Pd PIÙ LEGGERO (1.31.1)
 Pd con il filtro acceso (FLtr LP, risonanza alta), accordi di 6 note, senza effetti: nessun blocco:

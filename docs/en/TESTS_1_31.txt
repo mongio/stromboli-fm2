@@ -1,12 +1,17 @@
-VOLCA FM2 1.31.1 — THINGS TO TEST
+VOLCA FM2 1.31.2 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
 
 INSTALL
 uPdatE, SYS_000...SYS_100, End:
-GL, key 16 = "ST 1.31.1":
+GL, key 16 = "ST 1.31.2":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+EDIT WRAP-AROUND (1.31.2)
+PARAMETER back from the first parameter of an operator: goes to WAvE; on from WAvE: back to the first:
+Page A back from the first item: dEPt, then GLcU, GLti, GLId; on from dEPt: first item:
+OPERATOR - from 1: goes to A; OPERATOR + from A: back to 1; other steps as before:
 
 LIGHTER Pd ENGINE (1.31.1)
 Pd with the filter on (FLtr LP, high resonance), 6-note chords, no effects: no freeze:

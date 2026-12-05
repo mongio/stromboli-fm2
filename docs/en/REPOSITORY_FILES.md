@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.1: repository files
+# STROMBOLI 1.31.2: repository files
 
 Nothing here is needed to update the volca fm2: use the [release](https://github.com/mongio/stromboli-fm2/releases/latest) zip and the guide. Italian version: [`docs/CARTELLA_TECNICA.md`](../CARTELLA_TECNICA.md).
 

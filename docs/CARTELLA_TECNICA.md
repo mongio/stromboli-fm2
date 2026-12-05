@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.1: file del repository
+# STROMBOLI 1.31.2: file del repository
 
 Per aggiornare il volca fm2 non serve niente di questa pagina: basta lo zip della [release](https://github.com/mongio/stromboli-fm2/releases/latest) e la guida (`docs/GUIDA_1_31.txt`, nello zip `LEGGIMI.txt`). Versione inglese: [`docs/en/REPOSITORY_FILES.md`](en/REPOSITORY_FILES.md).
 

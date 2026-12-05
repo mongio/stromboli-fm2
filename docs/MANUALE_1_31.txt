@@ -1,4 +1,4 @@
-STROMBOLI 1.31.1 — MANUALE SINTETICO (volca fm2)
+STROMBOLI 1.31.2 — MANUALE SINTETICO (volca fm2)
 
 Guida completa: LEGGIMI.txt. Qui solo cosa fa cosa.
 

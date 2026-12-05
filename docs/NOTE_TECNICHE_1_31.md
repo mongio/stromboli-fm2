@@ -66,3 +66,11 @@ Prova sullo strumento (1.31): Pd con il filtro acceso si blocca anche senza effe
 - Ogni forma diventa una sola divisione `0,5 · num / den`: SA `x < m`: `x / m`, altrimenti `(x + 1 − 2m) / (1 − m)`; Sq `min(u, m)` (+ `m` nella seconda metà) `/ m`; PU `2x / m` o 0; rE senza divisione (finestra applicata dopo il coseno condiviso).
 - Divisione con reciproco: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 parole nel blob glide, `2^40 / i`), risultato `(num · R >> 32) << (clz − 7)`. Esatta per DCW 0; altrove al massimo +0,26 % alle ginocchia della fase, dove il coseno è piatto (audio: differenze da −50 a −85 dB, rE identica).
 - Profilo dopo: 0 istruzioni SRAM e 0 UDIV nell'oscillatore Pd; stima per campione quasi uguale (4045 con il filtro), il guadagno sul processore vero sono divisioni e accessi SRAM tolti.
+
+## 1.31.2: EDIT in tondo
+
+Tre sostituzioni al loro posto nel codice Korg (SRAM copiata, stesse dimensioni), al posto dei limiti che fermavano il passo:
+- `0x20012982` (PARAMETER, pagina A 0x16..0x41): `cmp r1,#0x41; it gt; movgt r1,#0x16; cmp r1,#0x16; it lt; movlt r1,#0x41`.
+- `0x20012996` (PARAMETER, operatori 0x00..0x16): `cmp r1,#0x16; itt hi; asrhi r1,r1,#31; andhi r1,r1,#0x16` (−1 → 0x16, 0x17 → 0).
+- `0x200129B8` (OPERATOR +/−, 0..6): `cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6`.
+L'impostazione diretta dell'operatore (`0x200129A4`) resta con i limiti Korg.

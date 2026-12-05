@@ -62,3 +62,11 @@ Instrument test (1.31): Pd with the filter on freezes even without effects; FM a
 - Every shape is one division `0.5 · num / den` (SA, Sq, PU); rE needs none (its window is applied after the shared cosine).
 - Division by reciprocal: `n = den << clz`, `R = pd_rtab[n >> 22]` (512 words in the glide blob, `2^40 / i`), result `(num · R >> 32) << (clz − 7)`. Exact for DCW 0; elsewhere at most +0.26 % at the knees of the phase, where the cosine is flat (audio differences −50 to −85 dB, rE identical).
 - After: no SRAM instructions and no UDIV in the Pd oscillator; the per-sample estimate is about the same (4045 with the filter): the gain on the real processor is the removed divisions and SRAM fetches.
+
+## 1.31.2: EDIT wrap-around
+
+Three in-place replacements in the Korg code (copied SRAM, same size) of the limits that stopped the step:
+- `0x20012982` (PARAMETER, page A 0x16..0x41): `cmp r1,#0x41; it gt; movgt r1,#0x16; cmp r1,#0x16; it lt; movlt r1,#0x41`.
+- `0x20012996` (PARAMETER, operators 0x00..0x16): `cmp r1,#0x16; itt hi; asrhi r1,r1,#31; andhi r1,r1,#0x16` (−1 → 0x16, 0x17 → 0).
+- `0x200129B8` (OPERATOR +/−, 0..6): `cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6`.
+Setting the operator directly (`0x200129A4`) keeps the Korg limits.

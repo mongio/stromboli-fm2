@@ -187,8 +187,16 @@ def verify_edit_cc(original, patched):
     a.call(0x208198, (0, 1))
     need(a.data(EXT_LIVE + 37, 4) == bytes(4), 'Default block not OFF')
     edit(a, 6, 0x27)
-    for _ in range(80): a.call(0x20012978, (E, 1))
-    need(a.data(E + 3, 1)[0] == 0x41, 'Step does not stop at dEPt')
+    a.call(0x20012978, (E, -17)); a.call(0x20012978, (E, 0))
+    need(a.data(E + 3, 1)[0] == 0x16, 'Step back to the first parameter of A')
+    a.call(0x20012978, (E, -1))
+    need(a.data(E + 3, 1)[0] == 0x41, '1.31.2: back from the first parameter to dEPt')
+    need(text(a)[:6] == 'A dEPt', 'Readout after the wrap: %r' % text(a))
+    # OPERATOR +/- go round: from 1 with - to A, from A with + to 1
+    edit(a, 0, 0x00)
+    a.call(0x200129B4, (E, -1)); need(a.data(E + 4, 1)[0] == 6, 'OPERATOR - from 1 to A')
+    a.call(0x200129B4, (E, 1)); need(a.data(E + 4, 1)[0] == 0, 'OPERATOR + from A to 1')
+    a.call(0x200129B4, (E, 1)); need(a.data(E + 4, 1)[0] == 1, 'OPERATOR + from 1 to 2')
     shown = []
     want = {0x3E: [('OF', 0), ('On', 1), ('LE', 2), ('dr', 3)], 0x3F: [('00', 0), ('50', 50), ('99', 99)],
             0x40: [('ti', 0), ('SP', 1)], 0x41: [('00', 0), ('50', 50), ('99', 99)]}

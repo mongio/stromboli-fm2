@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.1 — Problemi noti e diagnosi
+# STROMBOLI 1.31.2 — Problemi noti e diagnosi
 
 ## Freeze o flickering nel passaggio FM → Pd
 

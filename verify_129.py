@@ -111,9 +111,11 @@ def verify_edit_wave(original,patched):
     for op in range(6):
         for x in (a,o):
             edit(x,op,0x14)
-            for _ in range(3): x.call(0x20012978,(E,1))
+            for _ in range(2): x.call(0x20012978,(E,1))
         need(o.data(E+2,1) == b'\x15','Korg step limit')
-        need(a.data(E+2,1) == b'\x16','The step does not reach WAv / passes it')
+        need(a.data(E+2,1) == b'\x16','The step does not reach WAv')
+        a.call(0x20012978,(E,1)); need(a.data(E+2,1) == b'\x00','1.31.2: on from WAvE to the first parameter')
+        a.call(0x20012978,(E,-1)); need(a.data(E+2,1) == b'\x16','1.31.2: back from the first parameter to WAvE')
         for wv in range(8):
             a.call(0x20012A2C,(E,wv*16+5))
             want = f'{op+1} WAvE {NAMES2[wv]}'
@@ -432,9 +434,10 @@ def verify_block_edit(original,patched):
     a = audio_panel(patched)
     a.call(0x208198,(0,1))
     need(a.data(EXT_LIVE,EXT_N) == build_patch.EXT_DEFAULT,'Live block not default')
+    edit(a,6,0x41)
+    a.call(0x20012978,(E,1)); need(a.data(E+3,1)[0] == 0x16,'1.31.2: on from dEPt to the first parameter of A')
+    a.call(0x20012978,(E,-1)); need(a.data(E+3,1)[0] == 0x41,'1.31.2: back from the first parameter of A to dEPt')
     edit(a,6,0x27)
-    for _ in range(60): a.call(0x20012978,(E,1))
-    need(a.data(E+3,1)[0] == 0x41,'Step does not stop at the last parameter (1.31: dEPt)')
     shown = []
     for i,(name,mx,kind) in enumerate(EXT_DESC):
         edit(a,6,0x28+i)

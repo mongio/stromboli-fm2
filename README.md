@@ -29,9 +29,11 @@ Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engin
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.31.1 (test release)
+## Version 1.31.2 (test release)
 
 **New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Glide tested on the instrument (1.31).
+
+**1.31.2:** in EDIT the PARAMETER encoder and OPERATOR +/− wrap around (back from the first parameter of page A reaches dEPt and the glide settings at once; OPERATOR − from 1 goes to A).
 
 **1.31.1:** lighter Pd engine — with the filter on, Pd froze the volca on 1.31. The Pd oscillator now runs from ITCM like VA and no longer divides on every sample; the shapes sound the same. To be tested on the instrument: see [tests](docs/en/TESTS_1_31.txt) · [prove](docs/PROVE_1_31.txt).
 

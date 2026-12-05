@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.1 — Caratteristiche complete
+# STROMBOLI 1.31.2 — Caratteristiche complete
 
 **Ambito:** STROMBOLI 1.30.1. Basato sulla documentazione originale 1.30 e sulla correzione delay confermata su hardware. Non tutte le combinazioni sono state verificate sullo strumento.
 

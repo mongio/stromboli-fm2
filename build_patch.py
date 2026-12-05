@@ -1,4 +1,4 @@
-"""Build the experimental 1.31.1 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31.2 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.1',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.2',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -553,15 +553,21 @@ def build():
         (DX7_LITERAL,struct.pack('<I',0x20F019),struct.pack('<I',SRAM_SYMBOLS['wave_dx7']|1)),
         # 1.28: wave = parameter 0x16 of the operator in the Korg EDIT: step limit
         # 0x15 -> 0x16, value getters (live, stored), setter, readout
-        (0x20012996+SRAM_TO_LOGICAL,bytes.fromhex('1529'),bytes.fromhex('1629')),
-        (0x2001299A+SRAM_TO_LOGICAL,bytes.fromhex('1521'),bytes.fromhex('1621')),
+        # 1.31.2: PARAMETER on operators 1-6 goes round 0x00..0x16 (WAvE) instead of
+        # stopping: cmp r1,#0x16; itt hi; asrhi r1,r1,#31; andhi r1,r1,#0x16
+        (0x20012996+SRAM_TO_LOGICAL,bytes.fromhex('1529a8bf152121eae171'),bytes.fromhex('162984bfc91701f01601')),
+        # 1.31.2: OPERATOR +/- goes round 1..6, A (from 1 with - straight to A):
+        # cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6
+        (0x200129B8+SRAM_TO_LOGICAL,bytes.fromhex('0629a8bf062121eae171'),bytes.fromhex('062984bfc91701f00601')),
         (0x20012F78+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x20012F78,SRAM_SYMBOLS['edit_get_live'],4)),
         (0x2001302C+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x2001302C,SRAM_SYMBOLS['edit_get_stored'],4)),
         (0x20012A2C+SRAM_TO_LOGICAL,bytes.fromhex('08b50346'),hook_branch(0x20012A2C,SRAM_SYMBOLS['edit_set'],4)),
         (0x200101D4+SRAM_TO_LOGICAL,bytes.fromhex('38b50446'),hook_branch(0x200101D4,SRAM_SYMBOLS['edit_text'],4)),
         # 1.28: engine = parameter 0x27 of ALL (step limit 0x26 -> 0x27), kernel of the voice
-        (0x20012982+SRAM_TO_LOGICAL,bytes.fromhex('2629'),bytes.fromhex('4129')),
-        (0x20012986+SRAM_TO_LOGICAL,bytes.fromhex('2621'),bytes.fromhex('4121')),
+        # page A: 0x16..0x41 (dEPt); 1.31.2: PARAMETER goes round (back from the first
+        # parameter to dEPt, on from dEPt to the first): cmp r1,#0x41; it gt;
+        # movgt r1,#0x16; cmp r1,#0x16; it lt; movlt r1,#0x41
+        (0x20012982+SRAM_TO_LOGICAL,bytes.fromhex('2629a8bf26211629b8bf1621'),bytes.fromhex('4129c8bf16211629b8bf4121')),
         (0xDFA8,thumb_bl(0x20DFA8,0x204578),thumb_bl(0x20DFA8,0x209C)),
         # 1.28: STROMBOLI block of the program (filter, effects): load, save,
         # journal sector build and load

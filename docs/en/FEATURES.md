@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.1 — Full feature inventory
+# STROMBOLI 1.31.2 — Full feature inventory
 
 **Scope:** STROMBOLI 1.30.1. Based on original source documentation for 1.30, plus maintainer-confirmed 1.30.1 delay fix. Not all combinations have been verified on hardware.
 
