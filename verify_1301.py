@@ -60,7 +60,8 @@ def check_engine_changes(image):
             for _ in range(40):
                 mono(machine, 20)
                 machine.call(0x20E8C2)
-            assert (machine.get32(ENGINE) == (isym('va_simple') | 1)) == pd
+            # 1.31.3: Pd has its own light kernel
+            assert (machine.get32(ENGINE) == (build_patch.PD_SYMBOLS['pk_kernel'] | 1)) == pd
             changes += 1
     return changes
 

@@ -395,7 +395,7 @@ midi_in:
     and r1, r4, #63
     movs r2, #1
     ldr r0, =0x20002A08
-    ldr r12, =0x200133A5
+    ldr r12, =pc_apply
     blx r12
 midi_pc_done:
     pop {r4, pc}

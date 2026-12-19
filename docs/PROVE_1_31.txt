@@ -1,12 +1,31 @@
-VOLCA FM2 1.31.2 — COSE DA PROVARE
+VOLCA FM2 1.31.3 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.2":
+GL, tasto 16 = "ST 1.31.3":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+MOTORE Pd A DUE LINEE (1.31.3)
+Pd, accordi di 6 note, filtro acceso con LFO, phaser e riverbero: nessun blocco, display stabile:
+Girare ALGORITHM in Pd mentre suona o con il sequencer in PLAY: display stabile, nessun blocco:
+Passare da un preset FM pesante a Pd mentre suona o in PLAY: nessun blocco:
+Pd con il solo OP1 (OP2 a livello 0): suona come nella 1.31.2:
+OP2 acceso con rapporto/detune diversi: seconda linea udibile, battimenti, intervalli:
+OP4 (DCW) apre la forma di entrambe le linee:
+ALGORITHM 3 (RING): suono ad anello; ALGORITHM 1: somma delle linee:
+OP3, OP5: non fanno nulla in Pd:
+VA e FM: suonano come prima:
+
+PROGRAM CHANGE (1.31.3)
+Accensione con FUNC: tasto 10 mostra "PrgCh Off" / "PrgCh  On", LED acceso con On:
+Tasto 10 su Off, REC: dopo il riavvio il Program Change da MIDI viene ignorato, le note suonano:
+Tasto 10 su On, REC: il Program Change cambia di nuovo programma:
+PLAY nel menu: esce senza salvare:
+Program Change uguale al programma in uso: niente display, modifiche non salvate restano:
+Tasti 1-9 del menu globale: come prima:
 
 EDIT IN TONDO (1.31.2)
 PARAMETER indietro dal primo parametro di un operatore: va a WAvE; avanti da WAvE: torna al primo:

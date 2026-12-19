@@ -1,11 +1,12 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.2 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.3 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
 salvato nel programma. 1.31.1: motore Pd più leggero. 1.31.2: in EDIT
-PARAMETER e OPERATOR +/- girano in tondo. 1.30: riverbero nuovo ("lush"); SysEx STROMBOLI per l'editor;
+PARAMETER e OPERATOR +/- girano in tondo. 1.31.3: Pd a due linee
+leggero; Program Change disattivabile (tasto 10 all'accensione). 1.30: riverbero nuovo ("lush"); SysEx STROMBOLI per l'editor;
 VA semplice; EDIT con sigle come Korg; effetti e motion del filtro nel
 pattern; FUNC + 3 / 4 ruotano gli effetti; filtro per parte; otto forme
 d'onda per operatore; tre parti: split, layer, canali MIDI
-4 dicembre 2026
+19 dicembre 2026
 
 Modifica sperimentale indipendente del firmware Korg 1.12, non è una versione
 ufficiale Korg. Contiene tutto quello della 1.30.1, 1.30, 1.29, 1.28, 1.27, 1.26, 1.25 e 1.24 (probabilità, condizioni,
@@ -27,6 +28,23 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.3:
+- Motore Pd nuovo e leggero, in stile Casio CZ: due linee a distorsione di
+  fase con un solo inviluppo DCW. OP1 = linea 1 (SA Sq PU rE), OP2 = linea 2
+  (stesse forme, tr = rE, più Si) con intonazione propria, livello 0 = spenta;
+  OP4 = DCW di entrambe; ALGORITHM RING (3, 7, 11...) moltiplica le linee,
+  gli altri le sommano. OP3, OP5, OP6 non usati: niente sub/rumore, niente
+  inviluppo di intonazione di OSC2, niente SYNC/FM/CROSS. Con 6 voci e filtro
+  il processore lavora intorno al 74% (prima 94%); VA e FM non cambiano.
+  Un programma Pd con il solo OSC1 suona identico; quelli con OSC2, sub o
+  OP5 suonano diversi.
+- Program Change: nuovo parametro globale, tasto 10 del menu all'accensione
+  con FUNC: "PrgCh  On" / "PrgCh Off" (LED acceso = ricezione attiva), REC
+  salva. Spento: il volca ignora solo il Program Change. Di serie acceso.
+- Un Program Change uguale al programma in uso viene ignorato (niente
+  ricarica, niente display): se stai modificando il suono, le modifiche
+  restano.
 
 1.31.2:
 - In EDIT l'encoder PARAMETER gira in tondo: indietro dal primo parametro

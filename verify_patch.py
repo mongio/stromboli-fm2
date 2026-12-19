@@ -396,6 +396,8 @@ def main(include_transport=True):
     tasks.extend((name,lambda fn=fn:fn(original,patched)) for name,fn in v129_tasks)
     from verify_131 import TASKS as v131_tasks
     tasks.extend((name,lambda fn=fn:fn(original,patched)) for name,fn in v131_tasks)
+    from verify_1313 import TASKS as v1313_tasks
+    tasks.extend((name,lambda fn=fn:fn(original,patched)) for name,fn in v1313_tasks)
     tasks.append(('native_boot',lambda:verify_boot(patched)))
     tasks.append(('same_version_still_rejected',lambda: {
         'reason':stage_receiver(patched,canonical_events(header,patched)[0],VERSION_MINOR).reason}))

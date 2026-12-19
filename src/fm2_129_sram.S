@@ -2155,9 +2155,13 @@ alg_kernel:
     mla r0, r4, r2, r0
     ldr r1, =LIVE
     ldrb r1, [r1, #110]
-    and r1, r1, #7
-    str r1, [r0, #0x14]
-    ldr r0, =va_simple
+    and r2, r1, #7
+    str r2, [r0, #0x14]
+    /* 1.31.3: Pd keeps its own light kernel */
+    tst r1, #0x40
+    ite eq
+    ldreq r0, =va_simple
+    ldrne r0, =PK_KERNEL
 ak_out:
     pop {r4, pc}
 
@@ -5808,6 +5812,75 @@ mm_native:
     .align 2
     .ltorg
 
+/* 1.31.3 Program Change on the channel of the volca (called by midi_in in
+ * flash with r0 = 0x20002A08, r1 = program 0..63, r2 = 1, as the encoder):
+ * - global parameter 10 (bit 9 of the Korg global word, read with the
+ *   native 0x00205CA8): set = Program Change ignored ("PrgCh Off");
+ * - a Program Change equal to the program in use is ignored (no reload, no
+ *   display), so a sequencer that sends it at every Play changes nothing. */
+pc_apply:
+    push {r0, r1, r2, lr}
+    movs r0, #9
+    ldr r12, =0x00205CA9
+    blx r12
+    mov r3, r0
+    pop {r0, r1, r2, lr}
+    cbnz r3, pa_skip
+    ldrb r3, [r0]
+    cmp r3, r1
+    beq pa_skip
+    ldr r12, =0x200133A5
+    bx r12
+pa_skip:
+    bx lr
+
+/* 1.31.3 global parameters (power-on with FUNC): key 10 = Program Change
+ * reception. The Korg global word keeps its 9 bits; bit 9 is ours, stored
+ * set = OFF so that every existing setting (bit 0) means ON. In the menu the
+ * bit is shown inverted, so the LED of key 10 is lit with ON like the others.
+ * gm_read: in place of ubfx r5, r5, #0, #9 after the read. */
+gm_read:
+    ubfx r5, r5, #0, #10
+    eor r5, r5, #0x200
+    bx lr
+
+/* in place of BL 0x20013570 (r0 = word to store, r1 = 0) */
+gm_save:
+    eor r0, r0, #0x200
+    ldr r12, =0x20013571
+    bx r12
+
+/* in place of BL 0x20010798 (r0 = parameter, r1 = value): key 10 readout */
+gm_text:
+    cmp r0, #9
+    beq gt_pc
+    ldr r12, =0x20010799
+    bx r12
+gt_pc:
+    push {r4, r5, lr}
+    sub sp, #12
+    and r4, r1, #1
+    ldr r5, =0x20002968
+    mov r0, r5
+    ldr r12, =0x20015431
+    blx r12
+    adr r1, gt_names
+    add.w r4, r4, r4, lsl #2
+    add.w r1, r1, r4, lsl #1
+    movs r3, #0
+    mov r2, r3
+    str r3, [sp]
+    mov r0, r5
+    ldr r12, =0x200150E9
+    blx r12
+    add sp, #12
+    pop {r4, r5, pc}
+gt_names:
+    .ascii "PrgCh Off\0"
+    .ascii "PrgCh  On\0"
+    .align 2
+    .ltorg
+
 /* active = a program in B or C, the channel switch, or a parameter of A
  * away from its default */
 multi_update:
@@ -7164,10 +7237,15 @@ wf_set:
     ldr r0, =VOICES
     mov r1, #624
     mla r1, r1, r4, r0
-    /* the kernel of the voice says its engine: VA = va_simple */
+    /* the kernel of the voice says its engine: VA = va_simple, 1.31.3
+     * Pd = pk_kernel */
     ldr r2, [r1]
     ldr r3, =va_simple
     cmp r2, r3
+    beq wf_vakind
+    ldr r3, =PK_KERNEL
+    cmp r2, r3
+wf_vakind:
     ite eq
     moveq r2, #0x80
     movne r2, #0

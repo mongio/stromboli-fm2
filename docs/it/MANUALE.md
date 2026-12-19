@@ -1,6 +1,6 @@
-# STROMBOLI 1.31.2 — Manuale utente
+# STROMBOLI 1.31.3 — Manuale utente
 
-**Firmware alternativo per Korg volca fm2 · Edizione italiana · 4 dicembre 2026**
+**Firmware alternativo per Korg volca fm2 · Edizione italiana · 19 dicembre 2026**
 
 > **Firmware indipendente, non ufficiale. Solo per il Korg volca fm2 di seconda generazione.** Non installarlo sul volca fm di prima generazione. Esegui il backup di programmi e pattern prima di aggiornare. I file WAV di aggiornamento contengono **dati**, non musica: collegali esclusivamente a **SYNC IN**, mai a casse o cuffie.
 
@@ -10,8 +10,30 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 
 - **Verificato sull'hardware reale:** DLY REV lasciava in precedenza una coda debolissima ma infinita con feedback inferiore a 100. La correzione 1.30.1 elimina questo residuo numerico; il riverbero autonomo rimane invariato.
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
-- **Problema noto:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, il display può sfarfallare oppure lo strumento può bloccarsi completamente. Con i programmi interessati evita il passaggio FM → Pd durante l'esecuzione; per prudenza ferma il sequencer e rilascia le note prima di selezionare Pd. L'indagine è ancora in corso.
+- **Problema noto fino alla 1.31.2:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, o con impostazioni Pd molto cariche, il display poteva sfarfallare oppure lo strumento poteva bloccarsi. La causa era il carico del processore: il Pd usava tutto il motore VA più l'oscillatore a distorsione di fase. Nella **1.31.3** il Pd ha un motore proprio, molto più leggero (vedi «Novità della 1.31.3»).
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31.3 — Pd leggero, Program Change
+
+### Motore Pd: due linee in stile Casio CZ
+
+Fino alla 1.31.2 il Pd era il motore VA completo (due oscillatori, sub/rumore, PWM, intonazione di OSC 2, SYNC/FM/CROSS) con OSC 1 a distorsione di fase: con il filtro acceso arrivava al 94–97% del processore e, girando ALGORITHM o con impostazioni cariche, il display tremava o il volca si bloccava. Dalla 1.31.3 il Pd ha un motore suo, essenziale come un Casio CZ: **due linee a distorsione di fase con un solo inviluppo DCW**. Con sei voci, filtro e due LFO lavora intorno al 74% (78% con chorus/phaser e riverbero/delay), meno del VA (90–93%).
+
+| Operatore | Funzione in Pd |
+|---|---|
+| OP1 | linea 1 — WAvE `SA` `Sq` `PU` `rE`; rapporto/detune, livello, inviluppo |
+| OP2 | linea 2 — stesse forme (`tr` suona come `rE`) più `Si` sinusoide; intonazione propria (rapporto e detune: ottave, quinte, battimenti come il CZ «1+2'»); livello 0 = linea spenta |
+| OP4 | DCW — il suo inviluppo apre la forma di **entrambe** le linee (0 = sinusoide pura) |
+| OP3, OP5, OP6 | non usati |
+
+ALGORITHM: **RING** (3, 7, 11, …) moltiplica le due linee, tutti gli altri valori le **sommano**. Niente sub/rumore, niente inviluppo di intonazione di OSC 2, niente SYNC/FM/CROSS: sono le parti che pesavano di più.
+
+**Compatibilità:** un programma Pd con il solo OSC 1 (OP2 a livello 0) suona identico alla 1.31.2. Nei programmi Pd che usavano OSC 2, sub/rumore o l'inviluppo di OP5 cambia il suono: OSC 2 diventa una seconda linea a distorsione di fase, sub/rumore e OP5 non suonano più. VA e FM non sono cambiati. Glide, dEPt, filtro ed effetti funzionano come prima.
+
+### Program Change
+
+- **Ricezione accesa/spenta:** nuovo parametro globale, **tasto 10** del menu all'accensione con FUNC (vedi «Program Change (MIDI IN)»). Display `PrgCh  On` / `PrgCh Off`, LED acceso = ricezione attiva. Si salva con REC come gli altri parametri globali Korg. Di serie è acceso, come prima.
+- **Stesso programma ignorato:** un Program Change uguale al programma in uso non ricarica il suono e non tocca il display (per esempio un sequencer che lo invia a ogni Play). Attenzione: se stai modificando un suono senza averlo salvato e arriva lo stesso numero, le modifiche restano (prima venivano perse).
 
 ## Novità della 1.31.2 — EDIT in tondo
 
@@ -343,7 +365,16 @@ Una sola pagina, **CR**. Con **CR OFF** il volca si comporta esattamente come ne
 
 ## Program Change (MIDI IN)
 
-Il volca riceve Program Change sul proprio canale MIDI e cambia programma (il suono), come fa la manopola PROGRAM; il pattern non cambia. PC 0–63 → programmi 1–64; PC 64–127 ripartono dal primo (64 = programma 1). La ricezione MIDI (impostazione globale Korg, tasto 7 all'accensione con FUNC) deve essere attiva. Il firmware Korg ignora Program Change.
+Il volca riceve Program Change sul proprio canale MIDI e cambia programma (il suono), come fa la manopola PROGRAM; il pattern non cambia. PC 0–63 → programmi 1–64; PC 64–127 ripartono dal primo (64 = programma 1). Il Bank Select (CC 0 / CC 32) viene ignorato. Il firmware Korg ignora Program Change.
+
+Condizioni:
+- la ricezione MIDI dei messaggi (impostazione globale Korg `MDShrt`, **tasto 7**) deve essere attiva;
+- la ricezione del Program Change (**tasto 10**, 1.31.3) deve essere attiva: `PrgCh  On`, LED acceso. Con `PrgCh Off` il volca ignora solo il Program Change: note, CC e tutto il resto arrivano normalmente. Utile con sequencer o DAW che inviano Program Change non voluti;
+- un Program Change uguale al programma in uso viene ignorato (1.31.3).
+
+**Impostazioni globali (menu all'accensione):** tieni premuto **FUNC** e accendi il volca; i tasti 1–9 sono le impostazioni Korg (spegnimento automatico, batterie, sync, tempo, MIDI clock, `MDShrt`, sync step, metronomo), il **tasto 10** è `PrgCh` (STROMBOLI). Premi **REC** per salvare e ripartire, **PLAY** per uscire senza salvare. Tornando al firmware Korg l'impostazione del tasto 10 viene ignorata; al primo salvataggio del menu globale con il firmware Korg si azzera (ricezione accesa).
+
+Con i canali MIDI per parte accesi (tasto 8 `Ch` delle pagine PA/Pb/PC) il Program Change sui canali di b e C sceglie il programma della parte, come prima.
 
 ## Glossario delle parole sul pannello
 
@@ -374,7 +405,7 @@ DLY REV contiene una linea di eco sporco a 8 bit che alimenta il riverbero plate
 
 ### Avvertenza sul cambio di motore Pd
 
-Pd utilizza un kernel di voce basato su VA, con il primo oscillatore assegnato alle forme a distorsione di fase e l'inviluppo di OP4 che controlla la quantità DCW. La patch attuale corregge un problema nella mappatura degli indici delle forme d'onda e aggiunge un controllo di sicurezza dei limiti. Tuttavia, il passaggio FM → Pd durante l'esecuzione rimane instabile con **alcuni** preset sull'hardware reale. Non dichiarare che il problema sia completamente risolto e non dedurre che la causa del crash sia esclusivamente un sovraccarico CPU senza test strumentali che lo dimostrino.
+Fino alla 1.31.2 il Pd utilizzava il kernel di voce VA completo, con il primo oscillatore assegnato alle forme a distorsione di fase e l'inviluppo di OP4 che controlla la quantità DCW; sull'hardware il passaggio FM → Pd durante l'esecuzione e le impostazioni Pd cariche potevano far tremare il display o bloccare lo strumento. Le misure nell'emulatore indicavano un carico del 94–97% con filtro ed effetti. La **1.31.3** sostituisce quel kernel con un motore Pd proprio a due linee (circa 74–78% nelle stesse condizioni). La conferma sullo strumento è attesa dalle prove dell'utente.
 
 ### Che cosa viene salvato
 

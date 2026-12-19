@@ -74,3 +74,19 @@ Tre sostituzioni al loro posto nel codice Korg (SRAM copiata, stesse dimensioni)
 - `0x20012996` (PARAMETER, operatori 0x00..0x16): `cmp r1,#0x16; itt hi; asrhi r1,r1,#31; andhi r1,r1,#0x16` (−1 → 0x16, 0x17 → 0).
 - `0x200129B8` (OPERATOR +/−, 0..6): `cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6`.
 L'impostazione diretta dell'operatore (`0x200129A4`) resta con i limiti Korg.
+
+## 1.31.3: Pd leggero, Program Change
+
+**Carico del Pd.** Prova sullo strumento (1.31.2): il Pd fa tremare il display girando ALGORITHM e si blocca con impostazioni cariche o passando da FM a Pd. Profilo nell'emulatore (6 voci, filtro con due LFO, stima istruzioni + 2 × salti, budget 4311 cicli a 50 kHz): Pd 4071 (94%), con chorus e riverbero 4202 (97%); VA 3869 / 3999. ALGORITHM sposta poco (3600–4100). Il Pd usava `va_simple` intero (OP4, OP5, OSC 2, OSC 1, OP3 sub/rumore, modi) più `pd_itcm`.
+
+- Nuovo kernel `pk_kernel` in ITCM `0x1774..0x17FF` (FF originale dopo `gl_isr`; 132 byte): `va_env` di OP4 → DCW (`sl`, max 1<<24); `va_body` di OP2 (record 4) e, se acceso, forma Pd (record 1..4 → 5..8) o `va_sin` (record 5); `va_body` di OP1 (record 5) → `pd_itcm`; RING se `modo & 3 == 2` (modi 2 e 6) `w1 × w2 >> 24`, altrimenti `w1 + w2`; ritorno `0x123A`. Puntatori in `r9` (`ip` = r12 è la voce).
+- Selettore `pk_sel` in ITCM `0x1F90..0x1FFF` (FF dopo i testi 1.17): il BL a `0x0020DFA8` va qui invece che all'ingresso `0x209C`; byte 110 con bit 7 e 6 → `pk_kernel` (`0x1775`), altrimenti `va_kernel_of`.
+- `alg_kernel` (ALGORITHM con note che suonano) rimette `pk_kernel` in Pd; `wave_fix` riconosce `pk_kernel` come motore VA/Pd.
+- Profilo dopo: Pd 3210 (74%), con chorus e riverbero 3341 (78%); `v131/cpu` Pd con DLY REV media 3316, picco 3575 (VA 4136 / 4484). OSC 1 da solo (OP2 a 0): uscita identica campione per campione alla 1.31.2.
+
+**Program Change.** Impostazioni globali Korg: una parola a 16 bit in `0x2001D098` (letta da `0x2001354C(&w, 0)`, valida se `0x20002D9C+0xA0`, predefinita `0x61`), bit 0..8 = tasti 1..9; il menu all'accensione con FUNC (`0x20012390`) maschera con `ubfx #0,#9`, ammette i tasti con la maschera `0x1FF`, mostra il testo con `0x20010798` e salva con `0x20013570` quando si preme REC. `0x00205CA8(n)` legge il bit n a runtime.
+- Bit 9 = Program Change **spento** (così ogni parola salvata finora vale «acceso»). Nel menu il bit appare invertito, quindi il LED 10 è acceso con On come gli altri.
+- `0x200123AC` `ubfx r5,r5,#0,#9` → BL `gm_read` (`ubfx #0,#10`, `eor #0x200`); `0x2001241C` maschera `0x1FF` → `0x3FF`; `0x20012448` BL `0x20010798` → `gm_text` (tasto 10: `PrgCh Off` / `PrgCh  On`); `0x2001249A` BL `0x20013570` → `gm_save` (`eor #0x200`).
+- `midi_in` (flash) chiama `pc_apply` (SRAM) al posto di `0x200133A4`: bit 9 acceso → ignora; programma uguale a `[0x20002A08]` → ignora; altrimenti `0x200133A4(0x20002A08, n, 1)` come prima.
+- Firmware Korg 1.12 con il bit 9 acceso: la maschera a 9 bit lo nasconde e lo azzera al primo REC del menu.
+- Prove `verify_1313.py`: menu (Korg invariato, tasto 10, LED, REC / PLAY, tasto 7 con il bit 9), Program Change (acceso, spento con le note che suonano, impostazioni mai lette = acceso, stesso programma ignorato, altro canale).

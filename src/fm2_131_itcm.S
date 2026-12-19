@@ -164,3 +164,88 @@ p2_re:
     rsb r1, r1, #0x1000000        @ window 1 - x (never 0)
     b p2_cos
     .ltorg
+
+/* 1.31.3 light Pd kernel (ITCM 0x1774..0x17FF, original FF padding after
+ * gl_isr; pk_kernel must stay at 0x1774) and its selector pk_sel (ITCM
+ * 0x1F90..0x1FFF, original FF padding after the 1.17 texts).
+ * A Casio CZ style voice: two phase distortion lines sharing one DCW
+ * envelope, nothing else.
+ *   OP4 envelope = DCW (sl), as before;
+ *   OSC1 (OP1, record 5): PD shape SA Sq PU rE (pd_itcm);
+ *   OSC2 (OP2, record 4), when its level is not 0: the same PD shapes on its
+ *     own pitch (coarse / fine: CZ "1+2'" detune and intervals); OSC2 wave
+ *     SA Sq PU tr -> SA Sq PU rE, Si -> sine;
+ *   ALGORITHM: RING (modes 2 and 6) multiplies the two lines, every other
+ *     mode mixes them.
+ * No OP3 sub / noise, no OP5 pitch envelope of OSC2, no SYNC / FM / CROSS:
+ * about half the work of the VA kernel the Pd used up to 1.31.2.
+ * VA_ENV, VA_BODY, VA_SIN, VA_KERNEL_OF come from the builder; the kernel
+ * returns to the Korg voice loop at 0x123A like va_simple. va_env, va_body,
+ * pd_itcm and va_sin keep r9 (ip = r12 is the voice). */
+.equ PD_OSC, 0x1D11
+.equ PK_KERNEL_AT, 0x1775
+.section .text.pdk, "ax"
+pk_kernel:
+    ldr r9, =VA_ENV
+    add r7, ip, #0x130
+    blx r9
+    cmp r3, #0x1000000
+    it hi
+    movhi r3, #0x1000000
+    mov sl, r3
+    ldr r9, =VA_BODY
+    add r7, ip, #0x1D0
+    blx r9
+    movs r0, #0
+    cbz r3, pk_two
+    ldr r0, [r7, #0x14]
+    cmp r0, #5
+    beq pk_sin
+    adds r0, #4
+    ldr r2, =PD_OSC
+    blx r2
+    b pk_two
+pk_sin:
+    ldr r2, =VA_SIN
+    blx r2
+pk_two:
+    push {r0}
+    add r7, ip, #0x220
+    blx r9
+    movs r0, #0
+    cbz r3, pk_mix
+    ldr r0, [r7, #0x14]
+    subs r0, #1
+    ldr r2, =PD_OSC
+    blx r2
+pk_mix:
+    pop {r2}
+    ldr r1, [ip, #0xA4]
+    and r1, r1, #3
+    cmp r1, #2
+    bne pk_add
+    smull r1, r0, r0, r2
+    lsl r0, r0, #8
+    orr r0, r0, r1, lsr #24
+    b pk_out
+pk_add:
+    add r0, r0, r2
+pk_out:
+    add r8, r0
+    ldr pc, =0x123B
+    .ltorg
+
+/* kernel of the voice (BL at 0x0020DFA8 in place of the table entry 0x209C,
+ * r0 = algorithm, r6 = program): Pd (byte 110, bits 7 and 6) -> pk_kernel,
+ * else va_kernel_of (FM table or va_simple) */
+.section .text.pks, "ax"
+pk_sel:
+    ldrb r1, [r6, #110]
+    and r1, r1, #0xC0
+    cmp r1, #0xC0
+    bne ps_other
+    ldr r0, =PK_KERNEL_AT
+    bx lr
+ps_other:
+    ldr pc, =VA_KERNEL_OF
+    .ltorg

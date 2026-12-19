@@ -896,8 +896,14 @@ def verify_dly_rev(original,patched):
     return {'delay_ms':d//25,'echo':True,'tail':True,'rotation':seen}
 
 
+def pd_kernel():
+    # 1.31.3: the Pd has its own light kernel (src/fm2_131_itcm.S)
+    import build_patch
+    return build_patch.PD_SYMBOLS['pk_kernel']|1
+
+
 def verify_pd(original,patched):
-    """1.30 PD engine (bit 7 + bit 6 of byte 110): VA kernel, OSC1 / OSC2 with
+    """1.30 PD engine (bit 7 + bit 6 of byte 110): 1.31.3 its own kernel, OSC1 / OSC2 with
     CZ phase-distortion shapes; OP4 = DCW (more harmonics as it opens);
     EDIT: EnGn Pd, WAvE names; ALGORITHM keeps the engine."""
     def pdprog(a,wave,op4):
@@ -916,7 +922,7 @@ def verify_pd(original,patched):
         closed,amp0,a = bright(wave,0); opened,amp1,_ = bright(wave,99)
         need(amp0 > 0 and amp1 > 0,'PD %s silent' % name)
         need(a.get32(ENGINE+0x90+5*0x50+0x14) == wave+6,'PD %s record %d' % (name,a.get32(ENGINE+0x90+5*0x50+0x14)))
-        need(a.get32(ENGINE) == isym('va_simple')|1,'PD %s kernel' % name)
+        need(a.get32(ENGINE) == pd_kernel(),'PD %s kernel' % name)
         need(opened > 1.5*closed,'PD %s: DCW does not brighten (%.4f -> %.4f)' % (name,closed,opened))
         res[name] = '%.4f -> %.4f' % (closed,opened)
     # EDIT: engine readout and getter, wave names
@@ -931,7 +937,7 @@ def verify_pd(original,patched):
     for n in (60,64): a.call(0x20E864,(0,n,100))
     for val in range(0,128,9): a.call(0x2059D0,(14,val,0,0)); mono(a,16)
     need(a.data(LIVE+110,1)[0] & 0xC0 == 0xC0,'ALGORITHM lost the engine: %02x' % a.data(LIVE+110,1)[0])
-    need(a.get32(ENGINE) == isym('va_simple')|1,'ALGORITHM changed the PD kernel')
+    need(a.get32(ENGINE) == pd_kernel(),'ALGORITHM changed the PD kernel')
     res['edit'] = 'FM / VA / Pd'
     return res
 

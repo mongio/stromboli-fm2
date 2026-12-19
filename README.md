@@ -29,15 +29,17 @@ Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engin
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.31.2 (test release)
+## Version 1.31.3 (test release)
 
 **New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Glide tested on the instrument (1.31).
+
+**1.31.3:** light Pd engine — two Casio CZ style phase distortion lines (OP1, OP2 with its own pitch) sharing one DCW envelope (OP4), ALGORITHM RING or mix; about 74% CPU with six voices and the filter instead of 94%, below VA. Pd programs with OSC 1 only sound the same; OSC 2, sub/noise and the OP5 envelope change. Program Change: reception switch in the global parameters (power-on with FUNC, key 10 `PrgCh`), and a Program Change equal to the program in use is ignored.
 
 **1.31.2:** in EDIT the PARAMETER encoder and OPERATOR +/− wrap around (back from the first parameter of page A reaches dEPt and the glide settings at once; OPERATOR − from 1 goes to A).
 
 **1.31.1:** lighter Pd engine — with the filter on, Pd froze the volca on 1.31. The Pd oscillator now runs from ITCM like VA and no longer divides on every sample; the shapes sound the same. To be tested on the instrument: see [tests](docs/en/TESTS_1_31.txt) · [prove](docs/PROVE_1_31.txt).
 
-**Also included (1.30.1):** DLY REV without the endless faint tail (confirmed on hardware) and Pd waveform-index fixes. **Known issue (1.31):** Pd froze with the filter on, and switching some FM presets to Pd while playing could freeze the device; 1.31.1 targets the Pd load. See [Known issues](docs/en/TROUBLESHOOTING.md).
+**Also included (1.30.1):** DLY REV without the endless faint tail (confirmed on hardware) and Pd waveform-index fixes. **Known issue (up to 1.31.2):** Pd froze with the filter on or heavy settings, and switching some FM presets to Pd while playing could freeze the device; 1.31.1 lightened the oscillator, 1.31.3 gives Pd its own light engine (to be tested on the instrument). See [Known issues](docs/en/TROUBLESHOOTING.md).
 
 ## Install, back up, recover
 

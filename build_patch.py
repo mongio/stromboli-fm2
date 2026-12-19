@@ -1,4 +1,4 @@
-"""Build the experimental 1.31.2 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31.3 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.2',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.3',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -244,6 +244,8 @@ GLIDE_STATE = 0x3890           # 112 bytes: counter, PRNG, notes per part, drift
 GLIDE_ISR = 0x174C             # ITCM stub before the modulation call (original FF padding)
 VOICE_LOOP = (0x11C6,0x1216)   # Korg voice loop rewritten in place (same length)
 PD_ITCM = (0x1D10,0x1E00)      # 1.31 Pd oscillator in ITCM (free space after the chain state)
+PD_KERNEL = (0x1774,0x1800)    # 1.31.3 light Pd kernel (ITCM, original FF padding after gl_isr)
+PD_SELECT = (0x1F90,0x2000)    # 1.31.3 kernel selector (ITCM, original FF padding after TEXT2)
 
 
 def symbols(obj,base):
@@ -273,11 +275,15 @@ def assemble_glide():
 
 
 def assemble_itcm_131(gl_tick,pd_rtab):
-    """ISR stub (GLIDE_ISR), the rewritten Korg voice loop, the Pd oscillator."""
+    """ISR stub (GLIDE_ISR), the rewritten Korg voice loop, the Pd oscillator,
+    1.31.3 the light Pd kernel and its selector."""
     import subprocess,tempfile
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp)/'i.S'; obj = Path(tmp)/'i.o'
-        src.write_text(f'.equ GL_TICK, {gl_tick|1:#x}\n.equ PD_RTAB, {pd_rtab:#x}\n'+(BASE/'src/fm2_131_itcm.S').read_text())
+        S = ITCM_SYMBOLS
+        src.write_text(f'.equ GL_TICK, {gl_tick|1:#x}\n.equ PD_RTAB, {pd_rtab:#x}\n'+
+                       ''.join(f'.equ {n.upper()}, {S[n]|1:#x}\n' for n in ('va_env','va_body','va_sin','va_kernel_of'))+
+                       (BASE/'src/fm2_131_itcm.S').read_text())
         subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7',
                         '-filetype=obj',str(src),'-o',str(obj)],check=True)
         relocs = subprocess.run(['llvm-readobj','-r',str(obj)],check=True,
@@ -288,8 +294,12 @@ def assemble_itcm_131(gl_tick,pd_rtab):
         nm = subprocess.run(['llvm-nm','--defined-only',str(obj)],check=True,capture_output=True,text=True).stdout
         PD_SYMBOLS = {n:PD_ITCM[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
                       if n.startswith(('pd_','p2_'))}
+        PD_SYMBOLS.update({n:PD_KERNEL[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
+                           if n.startswith('pk_') and n != 'pk_sel'})
+        PD_SYMBOLS.update({n:PD_SELECT[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
+                           if n in ('pk_sel','ps_other')})
         out = []
-        for sec in ('.text.isr','.text.loop','.text.pd'):
+        for sec in ('.text.isr','.text.loop','.text.pd','.text.pdk','.text.pks'):
             b = Path(tmp)/(sec[1:]+'.bin')
             subprocess.run(['llvm-objcopy','-O','binary','--only-section='+sec,str(obj),str(b)],check=True)
             out.append(b.read_bytes())
@@ -326,7 +336,7 @@ def assemble_flash(itcm_symbols):
     with tempfile.TemporaryDirectory() as tmp:
         inc = Path(tmp)/'itcm_symbols.inc'
         inc.write_text(''.join(f'.equ {n}, {v|1:#x}\n' for n,v in sorted(itcm_symbols.items())
-                               if n in ('chain_q','block_bits','load_types','pat_dirty')))
+                               if n in ('chain_q','block_bits','load_types','pat_dirty','pc_apply')))
         obj = Path(tmp)/'f.o'; binary = Path(tmp)/'f.bin'
         subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7','-I',tmp,
                         '-filetype=obj',str(BASE/'src/fm2_129_flash.S'),'-o',str(obj)],check=True)
@@ -430,7 +440,14 @@ def build():
     GLIDE_EQUS = {'GL_ON':GLIDE_BLOB|1,'GL_TICK':(GLIDE_BLOB+4)|1,'GL_CC':(GLIDE_BLOB+8)|1,
                   'GL_EXT_DESC':GLIDE_SYMBOLS['ext_desc'],'GL_EXT_NAMES':GLIDE_SYMBOLS['ext_names'],
                   'GL_EXT_NAME_AT':GLIDE_SYMBOLS['ext_name_at']}
-    gl_isr,gl_loop,pd_itcm = assemble_itcm_131(GLIDE_BLOB+4,GLIDE_SYMBOLS['pd_rtab'])
+    gl_isr,gl_loop,pd_itcm,pd_kernel,pd_select = assemble_itcm_131(GLIDE_BLOB+4,GLIDE_SYMBOLS['pd_rtab'])
+    if (GLIDE_ISR+len(gl_isr) > PD_KERNEL[0] or len(pd_kernel) > PD_KERNEL[1]-PD_KERNEL[0]
+            or len(pd_select) > PD_SELECT[1]-PD_SELECT[0]):
+        raise ValueError('Pd kernel too large for its ITCM space')
+    if PD_SYMBOLS['pk_kernel'] != PD_KERNEL[0]:
+        raise ValueError('pk_kernel must be at the start of its ITCM space (pk_sel returns 0x1775)')
+    GLIDE_EQUS['PK_KERNEL'] = PD_SYMBOLS['pk_kernel']|1
+    GLIDE_EQUS['PK_SEL'] = PD_SYMBOLS['pk_sel']|1
     if len(pd_itcm) > PD_ITCM[1]-PD_ITCM[0]:
         raise ValueError('Pd oscillator too large for its ITCM space')
     if len(gl_loop) != VOICE_LOOP[1]-VOICE_LOOP[0]:
@@ -461,7 +478,8 @@ def build():
                  (MOD_TABLE,phaser_table()),(MOD_STATE,mod_state()),
                  (SEQX_STATE,seqx_state()),(MULTI_STATE,multi_state()),(FILT_STATE,filt_state()),
                  (WAVE_STATE,bytes(16)),
-                 (GLIDE_STATE,glide_state()),(GLIDE_ISR,gl_isr),(PD_ITCM[0],pd_itcm)]
+                 (GLIDE_STATE,glide_state()),(GLIDE_ISR,gl_isr),(PD_ITCM[0],pd_itcm),
+                 (PD_KERNEL[0],pd_kernel),(PD_SELECT[0],pd_select)]
     lo,hi = ITCM_TO_LOGICAL+NOTE_MAPS[0],ITCM_TO_LOGICAL+NOTE_MAPS[1]
     if logical[lo:hi] != b'\xff'*(hi-lo):
         raise ValueError('Note map area is not original FF padding')
@@ -568,7 +586,8 @@ def build():
         # parameter to dEPt, on from dEPt to the first): cmp r1,#0x41; it gt;
         # movgt r1,#0x16; cmp r1,#0x16; it lt; movlt r1,#0x41
         (0x20012982+SRAM_TO_LOGICAL,bytes.fromhex('2629a8bf26211629b8bf1621'),bytes.fromhex('4129c8bf16211629b8bf4121')),
-        (0xDFA8,thumb_bl(0x20DFA8,0x204578),thumb_bl(0x20DFA8,0x209C)),
+        # 1.31.3: kernel of the voice through pk_sel (Pd -> pk_kernel, else 0x209C)
+        (0xDFA8,thumb_bl(0x20DFA8,0x204578),thumb_bl(0x20DFA8,PD_SYMBOLS['pk_sel'])),
         # 1.28: STROMBOLI block of the program (filter, effects): load, save,
         # journal sector build and load
         (0xE490,thumb_bl(0x20E490,0x200414),thumb_bl(0x20E490,0x20A0)),
@@ -587,7 +606,14 @@ def build():
         (0x20014AC8+SRAM_TO_LOGICAL,thumb_bl(0x20014AC8,0x200134EC),thumb_bl(0x20014AC8,SRAM_SYMBOLS['pat_sysex'])),
         (0x20014B10+SRAM_TO_LOGICAL,thumb_bl(0x20014B10,0x20015190),thumb_bl(0x20014B10,SRAM_SYMBOLS['alg_kernel'])),
         (0x200146EC+SRAM_TO_LOGICAL,bytes.fromhex('022870b5'),hook_branch(0x200146EC,SRAM_SYMBOLS['sx_rx'],4)),
-        (0x20014F74+SRAM_TO_LOGICAL,struct.pack('<I',0x2058D7),struct.pack('<I',SRAM_SYMBOLS['led_filter']|1))]+[
+        (0x20014F74+SRAM_TO_LOGICAL,struct.pack('<I',0x2058D7),struct.pack('<I',SRAM_SYMBOLS['led_filter']|1)),
+        # 1.31.3: global parameter 10 = Program Change reception (bit 9 of the
+        # Korg global word, stored set = OFF, shown inverted): read, key mask
+        # 0x1FF -> 0x3FF, readout of key 10, store
+        (0x200123AC+SRAM_TO_LOGICAL,bytes.fromhex('c5f30805'),thumb_bl(0x200123AC,SRAM_SYMBOLS['gm_read'])),
+        (0x2001241C+SRAM_TO_LOGICAL,bytes.fromhex('40f2ff13'),bytes.fromhex('40f2ff33')),
+        (0x20012448+SRAM_TO_LOGICAL,thumb_bl(0x20012448,0x20010798),thumb_bl(0x20012448,SRAM_SYMBOLS['gm_text'])),
+        (0x2001249A+SRAM_TO_LOGICAL,thumb_bl(0x2001249A,0x20013570),thumb_bl(0x2001249A,SRAM_SYMBOLS['gm_save']))]+[
         # 1.20: effect type from the pattern at every pattern load
         (site-0x200000,thumb_bl(site,0x208900),thumb_bl(site,F(7)))
         for site in (0x208C7C,0x208CCE,0x209144,0x2092AE)]

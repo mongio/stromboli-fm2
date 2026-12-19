@@ -1,6 +1,6 @@
-# STROMBOLI 1.31.2 — User Manual
+# STROMBOLI 1.31.3 — User Manual
 
-**Alternative firmware for Korg volca fm2 · English edition · 4 December 2026**
+**Alternative firmware for Korg volca fm2 · English edition · 19 December 2026**
 
 > **Independent, unofficial firmware. Only for the second-generation Korg volca fm2.** Never install on first-generation volca fm. Back up programs and patterns before updating. Firmware-update WAV files contain **data**, not music: connect them to **SYNC IN**, never to speakers or headphones.
 
@@ -10,8 +10,30 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 
 - **Confirmed on actual hardware:** DLY REV previously left a faint endless tail at feedback values below 100. The 1.30.1 correction removes that numerical residue; the standalone reverb remains unchanged.
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
-- **Known issue:** changing from **some FM presets** to **Pd** while notes or a pattern are playing can cause flicker or a complete freeze. Avoid live FM → Pd switching for affected programs; select Pd with transport stopped and notes released as a precaution. Investigations continue.
+- **Known issue up to 1.31.2:** changing from **some FM presets** to **Pd** while notes or a pattern are playing, or very heavy Pd settings, could make the display flicker or freeze the instrument. The cause was processor load: Pd ran the whole VA engine plus the phase distortion oscillator. In **1.31.3** Pd has its own, much lighter engine (see "New in 1.31.3").
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31.3 — Light Pd, Program Change
+
+### Pd engine: two Casio CZ style lines
+
+Up to 1.31.2 Pd was the full VA engine (two oscillators, sub/noise, PWM, OSC 2 pitch, SYNC/FM/CROSS) with a phase distortion OSC 1: with the filter on it reached 94–97% of the processor, and turning ALGORITHM or heavy settings made the display flicker or froze the volca. From 1.31.3 Pd has its own engine, as essential as a Casio CZ: **two phase distortion lines with one DCW envelope**. With six voices, filter and two LFOs it runs at about 74% (78% with chorus/phaser and reverb/delay), less than VA (90–93%).
+
+| Operator | Role in Pd |
+|---|---|
+| OP1 | line 1 — WAvE `SA` `Sq` `PU` `rE`; ratio/detune, level, envelope |
+| OP2 | line 2 — same shapes (`tr` plays as `rE`) plus `Si` sine; its own pitch (ratio and detune: octaves, fifths, beating like the CZ "1+2'"); level 0 = line off |
+| OP4 | DCW — its envelope opens the shape of **both** lines (0 = pure sine) |
+| OP3, OP5, OP6 | not used |
+
+ALGORITHM: **RING** (3, 7, 11, …) multiplies the two lines, every other value **mixes** them. No sub/noise, no OSC 2 pitch envelope, no SYNC/FM/CROSS: those were the heaviest parts.
+
+**Compatibility:** a Pd program with OSC 1 only (OP2 level 0) sounds identical to 1.31.2. Pd programs that used OSC 2, sub/noise or the OP5 envelope sound different: OSC 2 becomes a second phase distortion line, sub/noise and OP5 no longer play. VA and FM are unchanged. Glide, dEPt, filter and effects work as before.
+
+### Program Change
+
+- **Reception on/off:** new global parameter, **key 10** of the power-on menu with FUNC (see "Program Change (MIDI in)"). Display `PrgCh  On` / `PrgCh Off`, LED lit = reception on. Saved with REC like the other Korg global parameters. On by default, as before.
+- **Same program ignored:** a Program Change equal to the program in use does not reload the sound or touch the display (e.g. a sequencer that sends it at every Play). Note: if you are editing a sound without saving and the same number arrives, your edits stay (before, they were lost).
 
 ## New in 1.31.2 — EDIT wrap-around
 
@@ -489,8 +511,23 @@ from the same step. On a pattern that is not empty, or without REC, FUNC + MEMOR
 ## Program Change (MIDI in)
 
 The volca receives Program Change on its MIDI channel and changes the program (the sound), as the PROGRAM knob
-does; patterns do not change. PC 0–63 → programs 1–64; PC 64–127 start again from the first (64 = program 1). MIDI
-reception (Korg global setting, key 7 at power-on with FUNC) must be on. The Korg firmware ignores Program Change.
+does; patterns do not change. PC 0–63 → programs 1–64; PC 64–127 start again from the first (64 = program 1). Bank
+Select (CC 0 / CC 32) is ignored. The Korg firmware ignores Program Change.
+
+Conditions:
+- MIDI message reception (Korg global setting `MDShrt`, **key 7**) must be on;
+- Program Change reception (**key 10**, 1.31.3) must be on: `PrgCh  On`, LED lit. With `PrgCh Off` the volca ignores
+  only Program Change: notes, CCs and everything else arrive as usual. Useful with sequencers or DAWs that send
+  unwanted Program Changes;
+- a Program Change equal to the program in use is ignored (1.31.3).
+
+**Global parameters (power-on menu):** hold **FUNC** and power on the volca; keys 1–9 are the Korg settings (auto
+power-off, batteries, sync, tempo, MIDI clock, `MDShrt`, sync step, metronome), **key 10** is `PrgCh` (STROMBOLI).
+Press **REC** to save and restart, **PLAY** to leave without saving. Back on the Korg firmware the key 10 setting is
+ignored; the first time the Korg global menu is saved it is cleared (reception on).
+
+With the per-part MIDI channels on (key 8 `Ch` of pages PA/Pb/PC), Program Change on the channels of b and C selects
+the program of the part, as before.
 
 ## Glossary of the panel words
 

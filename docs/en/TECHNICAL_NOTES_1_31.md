@@ -70,3 +70,19 @@ Three in-place replacements in the Korg code (copied SRAM, same size) of the lim
 - `0x20012996` (PARAMETER, operators 0x00..0x16): `cmp r1,#0x16; itt hi; asrhi r1,r1,#31; andhi r1,r1,#0x16` (−1 → 0x16, 0x17 → 0).
 - `0x200129B8` (OPERATOR +/−, 0..6): `cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6`.
 Setting the operator directly (`0x200129A4`) keeps the Korg limits.
+
+## 1.31.3: light Pd, Program Change
+
+**Pd load.** Instrument test (1.31.2): Pd makes the display flicker when ALGORITHM is turned and freezes with heavy settings or when switching from FM to Pd. Emulator profile (6 voices, filter with two LFOs, estimate instructions + 2 × branches, budget 4311 cycles at 50 kHz): Pd 4071 (94%), with chorus and reverb 4202 (97%); VA 3869 / 3999. ALGORITHM moves little (3600–4100). Pd ran the whole `va_simple` (OP4, OP5, OSC 2, OSC 1, OP3 sub/noise, modes) plus `pd_itcm`.
+
+- New kernel `pk_kernel` in ITCM `0x1774..0x17FF` (original FF after `gl_isr`; 132 bytes): `va_env` of OP4 → DCW (`sl`, max 1<<24); `va_body` of OP2 (record 4) and, when on, a Pd shape (record 1..4 → 5..8) or `va_sin` (record 5); `va_body` of OP1 (record 5) → `pd_itcm`; RING when `mode & 3 == 2` (modes 2 and 6) `w1 × w2 >> 24`, else `w1 + w2`; return to `0x123A`. Pointers in `r9` (`ip` = r12 is the voice).
+- Selector `pk_sel` in ITCM `0x1F90..0x1FFF` (FF after the 1.17 texts): the BL at `0x0020DFA8` comes here instead of entry `0x209C`; byte 110 with bits 7 and 6 → `pk_kernel` (`0x1775`), else `va_kernel_of`.
+- `alg_kernel` (ALGORITHM with notes sounding) puts `pk_kernel` back in Pd; `wave_fix` treats `pk_kernel` as a VA/Pd engine.
+- Profile after: Pd 3210 (74%), with chorus and reverb 3341 (78%); `v131/cpu` Pd with DLY REV mean 3316, peak 3575 (VA 4136 / 4484). OSC 1 alone (OP2 at 0): output sample-identical to 1.31.2.
+
+**Program Change.** Korg global settings: one 16-bit word at `0x2001D098` (read by `0x2001354C(&w, 0)`, valid when `0x20002D9C+0xA0`, default `0x61`), bits 0..8 = keys 1..9; the power-on menu with FUNC (`0x20012390`) masks with `ubfx #0,#9`, accepts keys with mask `0x1FF`, shows the text with `0x20010798` and stores with `0x20013570` on REC. `0x00205CA8(n)` reads bit n at run time.
+- Bit 9 = Program Change **off** (so every word saved so far means "on"). The menu shows the bit inverted, so LED 10 is lit with On like the others.
+- `0x200123AC` `ubfx r5,r5,#0,#9` → BL `gm_read` (`ubfx #0,#10`, `eor #0x200`); `0x2001241C` mask `0x1FF` → `0x3FF`; `0x20012448` BL `0x20010798` → `gm_text` (key 10: `PrgCh Off` / `PrgCh  On`); `0x2001249A` BL `0x20013570` → `gm_save` (`eor #0x200`).
+- `midi_in` (flash) calls `pc_apply` (SRAM) instead of `0x200133A4`: bit 9 set → ignored; program equal to `[0x20002A08]` → ignored; else `0x200133A4(0x20002A08, n, 1)` as before.
+- Korg 1.12 firmware with bit 9 set: the 9-bit mask hides it and clears it at the first REC of the menu.
+- Tests `verify_1313.py`: menu (Korg unchanged, key 10, LED, REC / PLAY, key 7 with bit 9), Program Change (on, off with notes still playing, globals never read = on, same program ignored, other channel).
