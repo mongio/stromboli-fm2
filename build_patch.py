@@ -1,4 +1,4 @@
-"""Build the experimental 1.31.3 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31.4 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.3',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.4',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -246,6 +246,12 @@ VOICE_LOOP = (0x11C6,0x1216)   # Korg voice loop rewritten in place (same length
 PD_ITCM = (0x1D10,0x1E00)      # 1.31 Pd oscillator in ITCM (free space after the chain state)
 PD_KERNEL = (0x1774,0x1800)    # 1.31.3 light Pd kernel (ITCM, original FF padding after gl_isr)
 PD_SELECT = (0x1F90,0x2000)    # 1.31.3 kernel selector (ITCM, original FF padding after TEXT2)
+PD_EXTENSION = (0x3B04,0x3B80) # 1.31.4 CZ shapes after PU (ITCM, FF padding after the phaser table)
+# 1.31.4: every ITCM piece of src/fm2_131_itcm.S and its place (start, end or None)
+ITCM_131_AT = {'.text.isr':(0x174C,0x1774),'.text.loop':(0x11C6,0x1216),'.text.pd':(0x1D10,0x1E00),
+               '.text.pdk':(0x1774,0x1800),'.text.pks':(0x3DC8,0x3E00),'.text.pk2':(0x1F90,0x2000),
+               '.text.pdx':(0x3B04,0x3B80),'.text.pdx2':(0x198C,0x1A00)}
+NOISE_STATE = 0x3870           # 1.31.4 Pd noise generator (ITCM, unused gap after the filter state)
 
 
 def symbols(obj,base):
@@ -276,34 +282,51 @@ def assemble_glide():
 
 def assemble_itcm_131(gl_tick,pd_rtab):
     """ISR stub (GLIDE_ISR), the rewritten Korg voice loop, the Pd oscillator,
-    1.31.3 the light Pd kernel and its selector."""
+    1.31.3 the light Pd kernel and its selector, 1.31.4 its second part (noise,
+    mix) and the CZ shapes after PU. Each section has its own ITCM place
+    (ITCM_131_AT); two passes give every section the addresses of the others."""
     import subprocess,tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp)/'i.S'; obj = Path(tmp)/'i.o'
-        S = ITCM_SYMBOLS
-        src.write_text(f'.equ GL_TICK, {gl_tick|1:#x}\n.equ PD_RTAB, {pd_rtab:#x}\n'+
-                       ''.join(f'.equ {n.upper()}, {S[n]|1:#x}\n' for n in ('va_env','va_body','va_sin','va_kernel_of'))+
-                       (BASE/'src/fm2_131_itcm.S').read_text())
-        subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7',
-                        '-filetype=obj',str(src),'-o',str(obj)],check=True)
-        relocs = subprocess.run(['llvm-readobj','-r',str(obj)],check=True,
-                                capture_output=True,text=True).stdout
-        if 'R_ARM' in relocs:
-            raise ValueError('Unexpected relocations in the ITCM pieces')
-        global PD_SYMBOLS
-        nm = subprocess.run(['llvm-nm','--defined-only',str(obj)],check=True,capture_output=True,text=True).stdout
-        PD_SYMBOLS = {n:PD_ITCM[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
-                      if n.startswith(('pd_','p2_'))}
-        PD_SYMBOLS.update({n:PD_KERNEL[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
-                           if n.startswith('pk_') and n != 'pk_sel'})
-        PD_SYMBOLS.update({n:PD_SELECT[0]+int(v,16) for v,t,n in (l.split() for l in nm.splitlines())
-                           if n in ('pk_sel','ps_other')})
-        out = []
-        for sec in ('.text.isr','.text.loop','.text.pd','.text.pdk','.text.pks'):
-            b = Path(tmp)/(sec[1:]+'.bin')
-            subprocess.run(['llvm-objcopy','-O','binary','--only-section='+sec,str(obj),str(b)],check=True)
-            out.append(b.read_bytes())
-        return tuple(out)
+    global PD_SYMBOLS
+    back = {}
+    needed = {'P2_DIV':'p2_div','P2_COS':'p2_cos','PK_NOISE':'pk_noise','PK_MIX':'pk_mixer',
+              'PX_DS_SP':'py_ds_sp'}
+    for npass in range(2):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/'i.S'; obj = Path(tmp)/'i.o'
+            S = ITCM_SYMBOLS
+            src.write_text(f'.equ GL_TICK, {gl_tick|1:#x}\n.equ PD_RTAB, {pd_rtab:#x}\n'+
+                           f'.equ NOISE_STATE, {NOISE_STATE:#x}\n.equ PD_EXT, {ITCM_131_AT[".text.pdx"][0]|1:#x}\n'+
+                           ''.join(f'.equ {n}, {back.get(n,0)|1:#x}\n' for n in needed)+
+                           ''.join(f'.equ {n.upper()}, {S[n]|1:#x}\n' for n in ('va_env','va_body','va_sin','va_kernel_of'))+
+                           (BASE/'src/fm2_131_itcm.S').read_text())
+            subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7',
+                            '-filetype=obj',str(src),'-o',str(obj)],check=True)
+            relocs = subprocess.run(['llvm-readobj','-r',str(obj)],check=True,
+                                    capture_output=True,text=True).stdout
+            if 'R_ARM' in relocs:
+                raise ValueError('Unexpected relocations in the ITCM pieces')
+            table = subprocess.run(['llvm-objdump','-t',str(obj)],check=True,capture_output=True,text=True).stdout
+            PD_SYMBOLS = {}
+            for l in table.splitlines():
+                f = l.split()
+                if len(f) >= 5 and f[2] in ITCM_131_AT and not f[-1].startswith(('$','.')):
+                    PD_SYMBOLS[f[-1]] = ITCM_131_AT[f[2]][0]+int(f[0],16)
+                elif len(f) >= 6 and f[3] in ITCM_131_AT and not f[-1].startswith(('$','.')):
+                    PD_SYMBOLS[f[-1]] = ITCM_131_AT[f[3]][0]+int(f[0],16)
+            out = {}
+            for sec,(lo,hi) in ITCM_131_AT.items():
+                if lo % 4 and sec != '.text.loop':
+                    raise ValueError('ITCM piece %s must start on a word (literal pools)' % sec)
+                b = Path(tmp)/(sec[1:]+'.bin')
+                subprocess.run(['llvm-objcopy','-O','binary','--only-section='+sec,str(obj),str(b)],check=True)
+                out[sec] = b.read_bytes()
+                if hi is not None and lo+len(out[sec]) > hi:
+                    raise ValueError('ITCM piece %s too large: %d bytes for %d' % (sec,len(out[sec]),hi-lo))
+        back = {n:PD_SYMBOLS[v] for n,v in needed.items()}
+    for n,sec in (('px_ext','.text.pdx'),('pk_kernel','.text.pdk'),('pd_itcm','.text.pd')):
+        if PD_SYMBOLS[n] != ITCM_131_AT[sec][0]:
+            raise ValueError('%s must be at the start of its ITCM space' % n)
+    return out
 
 
 def glide_state():
@@ -439,13 +462,11 @@ def build():
         raise ValueError('Glide entry table is not four B.W instructions')
     GLIDE_EQUS = {'GL_ON':GLIDE_BLOB|1,'GL_TICK':(GLIDE_BLOB+4)|1,'GL_CC':(GLIDE_BLOB+8)|1,
                   'GL_EXT_DESC':GLIDE_SYMBOLS['ext_desc'],'GL_EXT_NAMES':GLIDE_SYMBOLS['ext_names'],
-                  'GL_EXT_NAME_AT':GLIDE_SYMBOLS['ext_name_at']}
-    gl_isr,gl_loop,pd_itcm,pd_kernel,pd_select = assemble_itcm_131(GLIDE_BLOB+4,GLIDE_SYMBOLS['pd_rtab'])
-    if (GLIDE_ISR+len(gl_isr) > PD_KERNEL[0] or len(pd_kernel) > PD_KERNEL[1]-PD_KERNEL[0]
-            or len(pd_select) > PD_SELECT[1]-PD_SELECT[0]):
-        raise ValueError('Pd kernel too large for its ITCM space')
-    if PD_SYMBOLS['pk_kernel'] != PD_KERNEL[0]:
-        raise ValueError('pk_kernel must be at the start of its ITCM space (pk_sel returns 0x1775)')
+                  'GL_EXT_NAME_AT':GLIDE_SYMBOLS['ext_name_at'],
+                  'GL_VA_WAVE_NAMES':GLIDE_SYMBOLS['va_wave_names'],'GL_VA_WAVE_MAX':GLIDE_SYMBOLS['va_wave_max'],
+                  'GL_PD_WAVE_NAMES':GLIDE_SYMBOLS['pd_wave_names'],'GL_PD_WAVE_MAX':GLIDE_SYMBOLS['pd_wave_max']}
+    pieces = assemble_itcm_131(GLIDE_BLOB+4,GLIDE_SYMBOLS['pd_rtab'])
+    gl_isr,gl_loop,pd_itcm = pieces['.text.isr'],pieces['.text.loop'],pieces['.text.pd']
     GLIDE_EQUS['PK_KERNEL'] = PD_SYMBOLS['pk_kernel']|1
     GLIDE_EQUS['PK_SEL'] = PD_SYMBOLS['pk_sel']|1
     if len(pd_itcm) > PD_ITCM[1]-PD_ITCM[0]:
@@ -454,7 +475,7 @@ def build():
         raise ValueError('Rewritten voice loop has a different length')
     sram,SRAM_SYMBOLS = assemble_sram(ITCM_SYMBOLS)
     if SRAM_BLOB+len(sram) > SRAM_LIMIT:
-        raise ValueError('SRAM blob too large')
+        raise ValueError('SRAM blob too large by %d bytes' % (SRAM_BLOB+len(sram)-SRAM_LIMIT))
     sl = SRAM_BLOB+SRAM_TO_LOGICAL
     if logical[sl:SRAM_LIMIT+SRAM_TO_LOGICAL] != b'\xff'*(SRAM_LIMIT-SRAM_BLOB):
         raise ValueError('SRAM blob area is not original FF padding')
@@ -479,7 +500,8 @@ def build():
                  (SEQX_STATE,seqx_state()),(MULTI_STATE,multi_state()),(FILT_STATE,filt_state()),
                  (WAVE_STATE,bytes(16)),
                  (GLIDE_STATE,glide_state()),(GLIDE_ISR,gl_isr),(PD_ITCM[0],pd_itcm),
-                 (PD_KERNEL[0],pd_kernel),(PD_SELECT[0],pd_select)]
+                 (NOISE_STATE,struct.pack('<I',0x2545F491))]+[
+                 (ITCM_131_AT[sec][0],pieces[sec]) for sec in ('.text.pdk','.text.pks','.text.pk2','.text.pdx','.text.pdx2')]
     lo,hi = ITCM_TO_LOGICAL+NOTE_MAPS[0],ITCM_TO_LOGICAL+NOTE_MAPS[1]
     if logical[lo:hi] != b'\xff'*(hi-lo):
         raise ValueError('Note map area is not original FF padding')
@@ -577,6 +599,9 @@ def build():
         # 1.31.2: OPERATOR +/- goes round 1..6, A (from 1 with - straight to A):
         # cmp r1,#6; itt hi; asrhi r1,r1,#31; andhi r1,r1,#6
         (0x200129B8+SRAM_TO_LOGICAL,bytes.fromhex('0629a8bf062121eae171'),bytes.fromhex('062984bfc91701f00601')),
+        # 1.31.4: OPERATOR +/- skips the operators the engine does not use (VA OP6,
+        # Pd OP5 and OP6): ldrb r3,[r0,#4]; add r1,r3 -> b.w op_step (glide blob)
+        (0x200129B4+SRAM_TO_LOGICAL,bytes.fromhex('03791944'),hook_branch(0x200129B4,GLIDE_SYMBOLS['op_step'],4)),
         (0x20012F78+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x20012F78,SRAM_SYMBOLS['edit_get_live'],4)),
         (0x2001302C+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x2001302C,SRAM_SYMBOLS['edit_get_stored'],4)),
         (0x20012A2C+SRAM_TO_LOGICAL,bytes.fromhex('08b50346'),hook_branch(0x20012A2C,SRAM_SYMBOLS['edit_set'],4)),

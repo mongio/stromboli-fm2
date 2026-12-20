@@ -232,9 +232,9 @@ const progName=k=>String.fromCharCode(...k.slice(118,128).map(c=>clamp(c,32,126)
 
 const FM_WAVES=['Si sinusoide','HA mezza','34 tre quarti','PU impulsi','AL alternata','db doppia','dA doppia +','Hb mezza+doppia'];
 const VA_WAVES=[['SA dente','Sq quadra','PU impulso','tr triangolo','Si sinusoide'],['SA dente','Sq quadra','PU impulso','tr triangolo','Si sinusoide'],['S1 sub -1 ott','S2 sub -2 ott','no rumore'],['PW (PWM)'],['Pi (pitch OSC2)'],['-- non usato']];
-const PD_WAVES=['SA dente (CZ)','Sq quadra (CZ)','PU impulso (CZ)','rE risonante (CZ)'];
-const PD_WAVES2=['SA dente (CZ)','Sq quadra (CZ)','PU impulso (CZ)','rE risonante (CZ)','Si sinusoide'];
-const ROLES=[[],['OSC 1','OSC 2','sub / rumore','PWM','pitch OSC2','non usato'],['OSC 1 (CZ)','OSC 2 (CZ)','non usato','DCW (apertura)','non usato','non usato']];
+const PD_WAVES=['SA dente (CZ)','Sq quadra (CZ)','PU impulso (CZ)','rE risonante, finestra a dente (CZ)','dS doppio seno (CZ)','SP dente-impulso (CZ)','r2 risonante, finestra a triangolo (CZ)','r3 risonante, finestra a trapezio (CZ)'];
+const PD_WAVES2=PD_WAVES;
+const ROLES=[[],['OSC 1','OSC 2','sub / rumore','PWM','pitch OSC2','non usato'],['linea 1 (CZ)','linea 2 (CZ)','rumore (noise modulation)','DCW (apertura)','non usato','non usato']];
 const VA_MODES=['MIX','SYNC','RING','FM','SYNC+FM','MIX8','RING+SUB','CROSS'];
 
 /* ---------- UI builders ---------- */
@@ -308,7 +308,7 @@ function buildOps(){
     d.innerHTML='<h3>OP'+op+' <span>'+(ROLES[e][op-1]||'')+'</span></h3>';
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','env');svg.setAttribute('viewBox','0 0 200 56');d.appendChild(svg);
     const push=w=>{opWidgets.push(w);return w;};
-    push(choice(d,'WAvE',()=>{const e=engine();if(e===0)return FM_WAVES;if(e===2&&op===1)return PD_WAVES;if(e===2&&op===2)return PD_WAVES2;return VA_WAVES[op-1];},()=>wave(op),w=>setWave(op,w)));
+    push(choice(d,'WAvE',()=>{const e=engine();if(e===0)return FM_WAVES;if(e===2&&op<=2)return PD_WAVES;if(e===2)return [op===3?'no rumore':op===4?'dC DCW':'– non usato'];return VA_WAVES[op-1];},()=>wave(op),w=>setWave(op,w)));
     push(field(d,'Livello',0,99,()=>P.korg[b+14],v=>P.korg[b+14]=v));
     push(choice(d,'Modo',['ratio','fisso'],()=>P.korg[b+15]&1,v=>P.korg[b+15]=(P.korg[b+15]&~1)|v));
     push(field(d,'Coarse',0,31,()=>P.korg[b+15]>>1,v=>P.korg[b+15]=(P.korg[b+15]&1)|(v<<1),v=>(P.korg[b+15]&1)?v:(v?v:'0.5')));
@@ -343,7 +343,7 @@ function draw(){
   const e=engine();
   $('engineHint').textContent=e===0?'FM: 6 operatori, forme d\'onda per operatore (WAvE).':
    e===1?'VA: OP1 e OP2 oscillatori, OP3 sub o rumore, OP4 larghezza impulso, OP5 pitch di OSC2; ALGORITHM sceglie come si combinano ('+VA_MODES.join(' ')+').':
-   'Pd (1.31.3): due linee Casio CZ. OP1 e OP2 oscillatori a distorsione di fase (SA Sq PU rE; OP2 anche Si) con intonazione propria, l\'inviluppo di OP4 apre la forma (DCW) di entrambe; ALGORITHM: RING (3, 7, 11…) moltiplica le due linee, gli altri le sommano. OP3, OP5 e OP6 non usati.';
+   'Pd (1.31.4): due linee Casio CZ. OP1 e OP2 oscillatori a distorsione di fase con le 8 forme del CZ (SA Sq PU rE dS SP r2 r3) e intonazione propria; OP3 rumore (noise modulation: livello e inviluppo sporcano l\'intonazione delle due linee); l\'inviluppo di OP4 apre la forma (DCW) di entrambe; ALGORITHM: RING (3, 7, 11…) moltiplica le due linee, gli altri le sommano. OP5 e OP6 non usati (sul volca OPERATOR li salta).';
 }
 
 /* ---------- program actions ---------- */

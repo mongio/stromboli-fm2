@@ -1,12 +1,23 @@
-VOLCA FM2 1.31.3 — COSE DA PROVARE
+VOLCA FM2 1.31.4 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.3":
+GL, tasto 16 = "ST 1.31.4":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+FORME CZ, RUMORE, OPERATOR (1.31.4)
+Pd, OP1 WAvE: SA Sq PU rE dS SP r2 r3, ognuna diversa aprendo OP4 (DCW):
+Pd, OP2 WAvE: le stesse 8 forme:
+Pd, OP4 a 0: SA Sq PU dS SP suonano come sinusoide:
+Pd, OP3 livello alto: rumore nel suono (soffio, sporco); OP3 a 0: pulito:
+Pd, inviluppo di OP3 corto: rumore solo all'attacco:
+OPERATOR +/- in Pd: 1 2 3 4 A (salta 5 e 6), anche all'indietro:
+OPERATOR +/- in VA: 1 2 3 4 5 A (salta 6); in FM: tutti:
+Pd, WAvE di OP3 mostra "no", di OP4 "dC":
+Pd con due linee r3, rumore, filtro, effetti, accordi: nessun blocco:
 
 MOTORE Pd A DUE LINEE (1.31.3)
 Pd, accordi di 6 note, filtro acceso con LFO, phaser e riverbero: nessun blocco, display stabile:

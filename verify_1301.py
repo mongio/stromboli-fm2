@@ -9,25 +9,33 @@ from unicorn.arm_const import UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R6
 
 
 def psym(name):
-    # 1.31: the Pd oscillator runs from the ITCM (pd_itcm, src/fm2_131_itcm.S)
+    # 1.31: the Pd oscillator runs from the ITCM (pd_itcm, src/fm2_131_itcm.S);
+    # 1.31.4: rE and the other CZ shapes in px_ext / py_ds_sp
+    if name == 'pd_re':
+        return build_patch.PD_SYMBOLS['px_ext']
+    if name.startswith(('px_', 'py_')):
+        return build_patch.PD_SYMBOLS[name]
     return build_patch.PD_SYMBOLS[name.replace('pd_', 'p2_') if name != 'pd_osc' else 'pd_itcm']
 
 
 def check_shapes(image):
-    targets = ['pd_sa', 'pd_sq', 'pd_pu'] + ['pd_re'] * 5
+    # 1.31.4: the 8 CZ shapes; the routines each wave goes through
+    targets = [{'pd_sa'}, {'pd_sq'}, {'pd_pu'}, {'pd_re'}, {'pd_re', 'py_ds'},
+               {'pd_re', 'py_sp'}, {'pd_re', 'px_tri'}, {'pd_re'}]
+    names = set().union(*targets)
     for wave, expected in enumerate(targets):
         machine = audio_panel(image)
         prog = bytearray(levels(va(machine.data(LIVE, 128), [0]*5+[wave], alg=0), [1, 4]))
         prog[110] |= 0x40
         machine.u.mem_write(LIVE, bytes(prog))
         machine.call(0x20E864, (0, 48, 100))
-        assert machine.get32(ENGINE + 0x234) == min(wave, 4) + 6
+        assert machine.get32(ENGINE + 0x234) == min(wave, 7) + 6
         seen = set()
-        for name in set(targets):
+        for name in names:
             machine.hook(psym(name), lambda name=name: seen.add(name))
         samples = mono(machine, 128)
-        assert any(samples) and seen == {expected}, (wave, seen, expected)
-    return targets
+        assert any(samples) and seen == expected, (wave, seen, expected)
+    return [sorted(t) for t in targets]
 
 
 def check_dispatch_guard(image):

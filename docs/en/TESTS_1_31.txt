@@ -1,12 +1,23 @@
-VOLCA FM2 1.31.3 — THINGS TO TEST
+VOLCA FM2 1.31.4 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
 
 INSTALL
 uPdatE, SYS_000...SYS_100, End:
-GL, key 16 = "ST 1.31.3":
+GL, key 16 = "ST 1.31.4":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+CZ SHAPES, NOISE, OPERATOR (1.31.4)
+Pd, OP1 WAvE: SA Sq PU rE dS SP r2 r3, each different when OP4 (DCW) opens:
+Pd, OP2 WAvE: the same 8 shapes:
+Pd, OP4 at 0: SA Sq PU dS SP play as a sine:
+Pd, OP3 level high: noise in the sound (breath, dirt); OP3 at 0: clean:
+Pd, short OP3 envelope: noise on the attack only:
+OPERATOR +/- in Pd: 1 2 3 4 A (skips 5 and 6), backwards too:
+OPERATOR +/- in VA: 1 2 3 4 5 A (skips 6); in FM: all:
+Pd, WAvE of OP3 shows "no", of OP4 "dC":
+Pd with two r3 lines, noise, filter, effects, chords: no freeze:
 
 TWO-LINE Pd ENGINE (1.31.3)
 Pd, 6-note chords, filter on with LFOs, phaser and reverb: no freeze, display steady:

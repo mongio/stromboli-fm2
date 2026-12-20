@@ -1,8 +1,8 @@
-# STROMBOLI 1.31.3 — Problemi noti e diagnosi
+# STROMBOLI 1.31.4 — Problemi noti e diagnosi
 
 ## Freeze o flickering nel passaggio FM → Pd
 
-**1.31.3: motore Pd nuovo, da provare sullo strumento.** Prova sulla 1.31.2: girando ALGORITHM in Pd il display trema, con impostazioni cariche il volca si blocca. Nell'emulatore il Pd con filtro lavorava al 94% (97% con effetti). La 1.31.3 dà al Pd un motore proprio a due linee (74%, 78% con effetti), sotto il VA. Storia precedente:
+**1.31.3: motore Pd nuovo, provato sullo strumento: nessun blocco (20/12/2026).** 1.31.4: forme CZ e rumore, Pd sempre sotto il VA (al massimo 90% con tutto acceso). Prova sulla 1.31.2: girando ALGORITHM in Pd il display trema, con impostazioni cariche il volca si blocca. Nell'emulatore il Pd con filtro lavorava al 94% (97% con effetti). La 1.31.3 dà al Pd un motore proprio a due linee (74%, 78% con effetti), sotto il VA. Storia precedente:
 
 **Stato fino alla 1.31.2: aperto.** Il blocco è stato osservato su uno strumento reale con **alcuni** preset FM, soprattutto mentre suonano tasti o pattern. Le correzioni del motore PD presenti nei sorgenti 1.30.1 non dimostrano che il freeze residuo sia risolto. Precauzione: interrompere PLAY, rilasciare le note e cambiare motore a voci inattive. Se il Volca si blocca, spegnere e riaccendere ed evitare di ripetere lo stesso passaggio durante l'esecuzione.
 

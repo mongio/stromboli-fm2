@@ -1,4 +1,4 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.3 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.4 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
 salvato nel programma. 1.31.1: motore Pd più leggero. 1.31.2: in EDIT
 PARAMETER e OPERATOR +/- girano in tondo. 1.31.3: Pd a due linee
@@ -6,7 +6,7 @@ leggero; Program Change disattivabile (tasto 10 all'accensione). 1.30: riverbero
 VA semplice; EDIT con sigle come Korg; effetti e motion del filtro nel
 pattern; FUNC + 3 / 4 ruotano gli effetti; filtro per parte; otto forme
 d'onda per operatore; tre parti: split, layer, canali MIDI
-19 dicembre 2026
+20 dicembre 2026
 
 Modifica sperimentale indipendente del firmware Korg 1.12, non è una versione
 ufficiale Korg. Contiene tutto quello della 1.30.1, 1.30, 1.29, 1.28, 1.27, 1.26, 1.25 e 1.24 (probabilità, condizioni,
@@ -28,6 +28,17 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.4:
+- Pd: le 8 forme del Casio CZ su OP1 e OP2 (WAvE): SA, Sq, PU, rE, dS doppio
+  seno, SP dente-impulso, r2 risonante a triangolo, r3 risonante a trapezio.
+  OP2 non ha piu' Si (sinusoide = DCW a 0; un vecchio Si suona dS).
+- Pd: OP3 = rumore (noise modulation del CZ): livello = quanto, inviluppo =
+  quando; sporca l'intonazione delle due linee. OP3 a 0 = come la 1.31.3.
+- EDIT: OPERATOR +/- salta gli operatori che il motore non usa: VA 1 2 3 4 5
+  A, Pd 1 2 3 4 A, FM tutti. In Pd WAvE mostra OP3 "no", OP4 "dC".
+- Processore, 6 voci con filtro: Pd 77%, con rumore 85%, caso peggiore con
+  effetti 90%; VA 91-94%.
 
 1.31.3:
 - Motore Pd nuovo e leggero, in stile Casio CZ: due linee a distorsione di

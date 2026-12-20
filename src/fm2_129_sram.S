@@ -7055,15 +7055,20 @@ wv_va_loop:
     sub r1, r6, #0xA0
     cmp r7, r1
     blo wv_va_notosc
-    cmp r0, #5                    @ OSC2, OSC1: waves 0..4
+    movs r1, #5                   @ OSC2, OSC1: VA waves 0..4,
+    cbz r4, wv_va_clamp
+    movs r1, #8                   @ 1.31.4 Pd: the 8 CZ shapes
+wv_va_clamp:
+    cmp r0, r1
     it hi
-    movhi r0, #5
+    movhi r0, r1
 wv_va_notosc:
     sub r1, r6, #0x50
     cmp r7, r1
     bne wv_va_nonosc1
     /* The audio kernel subtracts one from this record before va_osc.
-     * VA records 1..5 become shapes 0..4; PD records 6..10 become 5..9. */
+     * VA records 1..5 become shapes 0..4; PD records 6..13 become 5..12
+     * (1.31.4: the 8 CZ shapes; OSC2 of the Pd keeps 1..8). */
     add r0, r0, r4
     b wv_va_put
 wv_va_nonosc1:
@@ -7377,7 +7382,10 @@ es_wave:
     ldrb r2, [r2, #110]
     tst r2, #0x80
     beq esw_put
-    adr r2, va_wave_max
+    tst r2, #0x40
+    ite eq
+    ldreq r2, =GL_VA_WAVE_MAX
+    ldrne r2, =GL_PD_WAVE_MAX     @ 1.31.4 Pd: OP1, OP2 the 8 CZ shapes
     ldrb r2, [r2, r4]
     cmp r5, r2
     it hi
@@ -7512,14 +7520,12 @@ et_wave:
     ldrb r2, [r2, #110]
     tst r2, #0x80
     beq etw_name
-    /* 1.29 VA: names by operator; 1.30 Pd: OP1 PD shapes */
-    adr r1, va_wave_names
-    add r1, r1, r5, lsl #4
+    /* 1.29 VA: names by operator; 1.31.4 Pd: its own table by operator */
     tst r2, #0x40
-    beq etw_name
-    cmp r5, #0
-    bne etw_name
-    adr r1, pd_wave_names
+    ite eq
+    ldreq r1, =GL_VA_WAVE_NAMES   @ 1.31.4: tables in the glide blob
+    ldrne r1, =GL_PD_WAVE_NAMES
+    add r1, r1, r5, lsl #4
 etw_name:
     add r0, r1, r0, lsl #1
     adds r1, r4, #7
@@ -7535,19 +7541,6 @@ engine_text:
 wave_names:
     .ascii "SiHA34PUALdbdAHb"
     .align 2
-pd_wave_names:
-    .ascii "SASqPUrErE"
-    .align 1
-/* 1.29 VA, operators 1..6: names of the waves (2 characters, 8 each) */
-va_wave_names:
-    .ascii "SASqPUtrSiSiSiSi"
-    .ascii "SASqPUtrSiSiSiSi"
-    .ascii "S1S2nononononono"
-    .ascii "PWPWPWPWPWPWPWPW"
-    .ascii "PiPiPiPiPiPiPiPi"
-    .ascii "----------------"
-va_wave_max:
-    .byte 4, 4, 2, 0, 0, 0
     .align 2
     .ltorg
 

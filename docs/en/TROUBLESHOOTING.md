@@ -1,8 +1,8 @@
-# STROMBOLI 1.31.3 — Troubleshooting and known issues
+# STROMBOLI 1.31.4 — Troubleshooting and known issues
 
 ## Freeze / display flicker while switching FM → Pd
 
-**1.31.3: new Pd engine, to be tested on the instrument.** Test on 1.31.2: turning ALGORITHM in Pd makes the display flicker, heavy settings freeze the volca. In the emulator Pd with the filter ran at 94% (97% with effects). 1.31.3 gives Pd its own two-line engine (74%, 78% with effects), below VA. Earlier history:
+**1.31.3: new Pd engine, tested on the instrument: no freeze (20 Dec 2026).** 1.31.4: CZ shapes and noise, Pd always below VA (at most 90% with everything on). Test on 1.31.2: turning ALGORITHM in Pd makes the display flicker, heavy settings freeze the volca. In the emulator Pd with the filter ran at 94% (97% with effects). 1.31.3 gives Pd its own two-line engine (74%, 78% with effects), below VA. Earlier history:
 
 **Status up to 1.31.2: unresolved.** Reported on real hardware only with certain FM presets, especially when notes or sequences are playing. Source changes in 1.30.1 address Pd waveform mapping and bounds but do not establish that the remaining freeze is solved. Practical precaution: stop PLAY, release notes, and switch engines with no active voices. Test on the instrument (1.31): Pd with the filter on freezes even with no effects; FM and VA do not. Cause found: the 1.30 Pd oscillator ran from SRAM and divided on every sample of every voice, costs the emulator estimate does not see. 1.31.1 moves it to ITCM without division (to be tested). Finding from the 1.31 tests (emulator, estimate = instructions + 2 × taken branches): the heaviest combinations already present in 1.30.1 exceed the 4311-cycle budget on single samples — six Pd voices with every operator on, SYNC+FM, filter with two LFOs, 8-stage phaser and reverb peak at about 4400 cycles (average 4131); with DLY REV the average is about 4190 and peaks about 4480; VA with DLY REV peaks about 4480. Overload is still not a proven cause of the FM → Pd freeze. If the instrument hangs, power-cycle it and avoid repeating the same live transition; keep backups of programs and patterns.
 

@@ -1,6 +1,6 @@
-# STROMBOLI 1.31.3 — Manuale utente
+# STROMBOLI 1.31.4 — Manuale utente
 
-**Firmware alternativo per Korg volca fm2 · Edizione italiana · 19 dicembre 2026**
+**Firmware alternativo per Korg volca fm2 · Edizione italiana · 20 dicembre 2026**
 
 > **Firmware indipendente, non ufficiale. Solo per il Korg volca fm2 di seconda generazione.** Non installarlo sul volca fm di prima generazione. Esegui il backup di programmi e pattern prima di aggiornare. I file WAV di aggiornamento contengono **dati**, non musica: collegali esclusivamente a **SYNC IN**, mai a casse o cuffie.
 
@@ -13,6 +13,43 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Problema noto fino alla 1.31.2:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, o con impostazioni Pd molto cariche, il display poteva sfarfallare oppure lo strumento poteva bloccarsi. La causa era il carico del processore: il Pd usava tutto il motore VA più l'oscillatore a distorsione di fase. Nella **1.31.3** il Pd ha un motore proprio, molto più leggero (vedi «Novità della 1.31.3»).
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
 
+## Novità della 1.31.4 — Pd più CZ, operatori inutilizzati saltati
+
+### Le 8 forme del Casio CZ su entrambe le linee
+
+`WAvE` di **OP1** e **OP2** in Pd ha ora le 8 forme del CZ:
+
+| Display | Forma | Con DCW aperto |
+|---|---|---|
+| `SA` | dente di sega | dente brillante |
+| `Sq` | quadra | quadra |
+| `PU` | impulso | impulso stretto |
+| `rE` | risonante I (finestra a dente) | risonanza che scende a ogni ciclo |
+| `dS` | doppio seno | due archi per ciclo, verso l'ottava sopra |
+| `SP` | dente-impulso | mezzo dente, poi piatto |
+| `r2` | risonante II (finestra a triangolo) | risonanza che sale e scende |
+| `r3` | risonante III (finestra a trapezio) | risonanza piena, poi che scende |
+
+Con DCW chiuso (OP4 a 0) SA, Sq, PU, dS e SP sono la sinusoide; le tre risonanti hanno sempre la loro finestra. OP2 non ha più `Si`: la sinusoide si ottiene con DCW a 0 (un programma con OP2 su `Si` ora suona `dS`).
+
+### OP3 = rumore (noise modulation del CZ)
+
+Il **livello** di OP3 dice quanto rumore entra, il suo **inviluppo** quando (solo all'attacco per un soffio o una percussione, sempre per suoni sporchi). Come nel CZ il rumore sporca l'intonazione delle due linee da dentro, non si aggiunge come suono separato. OP3 a livello 0 = nessun rumore, suono identico alla 1.31.3.
+
+### OPERATOR salta gli operatori inutilizzati
+
+In EDIT, OPERATOR +/− gira solo sugli operatori che il motore usa:
+
+| Motore | Giro di OPERATOR |
+|---|---|
+| FM | 1 2 3 4 5 6 A |
+| VA | 1 2 3 4 5 A (OP6 non usato) |
+| Pd | 1 2 3 4 A (OP5, OP6 non usati) |
+
+Sul display `WAvE` mostra anche il ruolo: in Pd OP3 `no` (rumore), OP4 `dC` (DCW).
+
+**Processore** (6 voci, filtro con due LFO, nell'emulatore): Pd a due linee 77% (80% con effetti); con il rumore 85% (88%); caso più pesante, due linee risonanti `r3` + rumore + effetti, 90% (picchi 96%). VA con tutti gli operatori: 91% (94%). Il Pd resta sotto il VA anche con tutto acceso.
+
 ## Novità della 1.31.3 — Pd leggero, Program Change
 
 ### Motore Pd: due linee in stile Casio CZ
@@ -24,7 +61,7 @@ Fino alla 1.31.2 il Pd era il motore VA completo (due oscillatori, sub/rumore, P
 | OP1 | linea 1 — WAvE `SA` `Sq` `PU` `rE`; rapporto/detune, livello, inviluppo |
 | OP2 | linea 2 — stesse forme (`tr` suona come `rE`) più `Si` sinusoide; intonazione propria (rapporto e detune: ottave, quinte, battimenti come il CZ «1+2'»); livello 0 = linea spenta |
 | OP4 | DCW — il suo inviluppo apre la forma di **entrambe** le linee (0 = sinusoide pura) |
-| OP3, OP5, OP6 | non usati |
+| OP3, OP5, OP6 | non usati (dalla 1.31.4 OP3 = rumore) |
 
 ALGORITHM: **RING** (3, 7, 11, …) moltiplica le due linee, tutti gli altri valori le **sommano**. Niente sub/rumore, niente inviluppo di intonazione di OSC 2, niente SYNC/FM/CROSS: sono le parti che pesavano di più.
 
@@ -336,7 +373,7 @@ EDIT pagina A, `EnGn` = VA. È un sintetizzatore a due oscillatori:
 | OP3 | sub / rumore — `S1` un'ottava sotto OSC 1, `S2` due ottave sotto, `no` rumore; livello = quantità |
 | OP4 | PWM — ampiezza dell'impulso `PU`, con il proprio inviluppo |
 | OP5 | intonazione di OSC 2 — il suo inviluppo alza OSC 2 fino a un'ottava |
-| OP6 | non utilizzato |
+| OP6 | non utilizzato (dalla 1.31.4 OPERATOR lo salta) |
 
 ALGORITHM: 1 MIX, 2 SYNC (OSC 2 riparte con OSC 1), 3 RING, 4 FM (OSC 2 modula OSC 1), 5 SYNC+FM, 6 MIX con OSC 2 un'ottava sopra, 7 RING + SUB, 8 CROSS (OSC 1 modula OSC 2); dal 9 in poi le modalità si ripetono. Il motore viene salvato nel programma; un'importazione DX7 è sempre FM; le parti b e C utilizzano il motore del proprio programma. VA richiede meno CPU di FM.
 

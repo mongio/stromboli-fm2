@@ -90,7 +90,7 @@ pd_itcm:
     push {r4}
     subs r0, #5
     cmp r0, #3
-    bhs p2_re
+    bhs p2_more
     ubfx r1, r5, #0, #24          @ x
     cmp r0, #1
     beq p2_sq
@@ -153,16 +153,8 @@ p2_out:
     orr r0, r0, r1, lsr #24
     pop {r4}
     bx lr
-p2_re:
-    lsr r2, sl, #8
-    rsb r2, r2, r2, lsl #4
-    add r2, r2, #0x10000
-    ubfx r1, r5, #0, #24
-    umull r0, r2, r1, r2
-    lsr r0, r0, #16
-    orr r0, r0, r2, lsl #16
-    rsb r1, r1, #0x1000000        @ window 1 - x (never 0)
-    b p2_cos
+p2_more:
+    ldr pc, =PD_EXT               @ 1.31.4 rE and the other CZ shapes (ITCM 0x3B04)
     .ltorg
 
 /* 1.31.3 light Pd kernel (ITCM 0x1774..0x17FF, original FF padding after
@@ -193,20 +185,28 @@ pk_kernel:
     it hi
     movhi r3, #0x1000000
     mov sl, r3
+    /* 1.31.4 OP3 = noise modulation (Casio CZ): its envelope sets how much
+     * white noise moves the phase of both lines (up to 1/4 period) */
+    movs r0, #0
+    ldr r3, [ip, #0x194]          @ OP3 off (output level 0): no noise, no work
+    lsls r3, r3, #18
+    beq pk_quiet
+    add r7, ip, #0x180
+    blx r9
+    ldr r2, =PK_NOISE
+    blx r2
+pk_quiet:
+    push {r0}
     ldr r9, =VA_BODY
     add r7, ip, #0x1D0
     blx r9
     movs r0, #0
     cbz r3, pk_two
+    ldr r1, [sp]
+    add r5, r5, r1
     ldr r0, [r7, #0x14]
-    cmp r0, #5
-    beq pk_sin
     adds r0, #4
     ldr r2, =PD_OSC
-    blx r2
-    b pk_two
-pk_sin:
-    ldr r2, =VA_SIN
     blx r2
 pk_two:
     push {r0}
@@ -214,25 +214,14 @@ pk_two:
     blx r9
     movs r0, #0
     cbz r3, pk_mix
+    ldr r1, [sp, #4]
+    add r5, r5, r1
     ldr r0, [r7, #0x14]
     subs r0, #1
     ldr r2, =PD_OSC
     blx r2
 pk_mix:
-    pop {r2}
-    ldr r1, [ip, #0xA4]
-    and r1, r1, #3
-    cmp r1, #2
-    bne pk_add
-    smull r1, r0, r0, r2
-    lsl r0, r0, #8
-    orr r0, r0, r1, lsr #24
-    b pk_out
-pk_add:
-    add r0, r0, r2
-pk_out:
-    add r8, r0
-    ldr pc, =0x123B
+    ldr pc, =PK_MIX
     .ltorg
 
 /* kernel of the voice (BL at 0x0020DFA8 in place of the table entry 0x209C,
@@ -248,4 +237,118 @@ pk_sel:
     bx lr
 ps_other:
     ldr pc, =VA_KERNEL_OF
+    .ltorg
+
+
+/* 1.31.4 second part of the Pd kernel (ITCM 0x1F90..0x1FFF, original FF
+ * padding after the 1.17 texts): the noise of OP3 and the mix of the lines */
+.section .text.pk2, "ax"
+pk_noise:
+    /* r3 = OP3 envelope (0 = off) -> r0 = phase offset, white noise up to
+     * 1/4 period (xorshift32 at NOISE_STATE) */
+    movs r0, #0
+    cbz r3, pn_out
+    cmp r3, #0x1000000
+    it hi
+    movhi r3, #0x1000000
+    movw r2, #NOISE_STATE
+    ldr r0, [r2]
+    eor r0, r0, r0, lsl #13
+    eor r0, r0, r0, lsr #17
+    eor r0, r0, r0, lsl #5
+    str r0, [r2]
+    lsrs r3, r3, #1
+    smmul r0, r0, r3
+pn_out:
+    bx lr
+pk_mixer:
+    pop {r2, r3}
+    ldr r1, [ip, #0xA4]
+    and r1, r1, #3
+    cmp r1, #2
+    bne pm_add
+    smull r1, r0, r0, r2
+    lsl r0, r0, #8
+    orr r0, r0, r1, lsr #24
+    b pm_out
+pm_add:
+    add r0, r0, r2
+pm_out:
+    add r8, r0
+    ldr pc, =0x123B
+    .ltorg
+
+/* 1.31.4 the Casio CZ shapes after PU (ITCM 0x3B04..0x3B7F, original FF
+ * padding after the phaser table), reached from pd_itcm with r0 = shape
+ * 3..7, r4 pushed, r5 phase, sl DCW, r3 level:
+ *   3 rE  resonance, falling saw window (1.30)
+ *   4 dS  double sine: phase x + d (frac(2x) - x)
+ *   5 SP  saw-pulse: phase 0.5 x / m up to 2m, then held (cos = 1)
+ *   6 r2  resonance, triangle window
+ *   7 r3  resonance, trapezoid window (flat, then falling)
+ * P2_DIV and P2_COS come from the builder (second pass). */
+.section .text.pdx, "ax"
+px_ext:
+    ubfx r1, r5, #0, #24          @ x
+    cmp r0, #4
+    beq px_far
+    cmp r0, #5
+    beq px_far
+    mov r4, r0
+    lsr r2, sl, #8
+    rsb r2, r2, r2, lsl #4
+    add r2, r2, #0x10000
+    umull r0, r2, r1, r2
+    lsr r0, r0, #16
+    orr r0, r0, r2, lsl #16
+    cmp r4, #6
+    beq px_tri
+    rsb r1, r1, #0x1000000        @ rE, r3: 1 - x
+    blo px_cos
+    lsls r1, r1, #1               @ r3: 2 (1 - x), at most 1
+    cmp r1, #0x1000000
+    it hs
+    movhs r1, #0x1000000
+    b px_cos
+px_tri:
+    cmp r1, #0x800000             @ r2: 2x, then 2 (1 - x)
+    it hs
+    rsbhs r1, r1, #0x1000000
+    lsls r1, r1, #1
+    orr r1, r1, #1
+px_cos:
+    ldr pc, =P2_COS
+px_far:
+    ldr pc, =PX_DS_SP
+    .ltorg
+
+/* 1.31.4 dS and SP (ITCM 0x198C..0x19FF, original FF padding after the CR
+ * names): r0 = 4 or 5, r1 = x */
+.section .text.pdx2, "ax"
+py_ds_sp:
+    cmp r0, #5
+    beq py_sp
+py_ds:
+    ubfx r0, r1, #0, #23
+    rsb r0, r1, r0, lsl #1
+    smull r2, r0, r0, sl
+    lsr r2, r2, #24
+    orr r0, r2, r0, lsl #8
+    add r0, r0, r1
+    movs r1, #0
+    b py_cos
+py_sp:
+    lsr r2, sl, #8
+    movs r0, #125
+    mul r2, r2, r0
+    rsb r2, r2, #0x800000         @ m
+    cmp r1, r2, lsl #1
+    bhs py_flat
+    ldr pc, =P2_DIV
+py_flat:
+    movs r0, #0
+    movs r1, #0
+    b py_cos
+py_cos:
+    ldr pc, =P2_COS
     .ltorg

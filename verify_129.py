@@ -932,7 +932,7 @@ def verify_pd(original,patched):
         a.call(0x20012A2C,(E,v))
         need(a.call(0x20012F78,(E,)) == want and text(a).replace('\x15',' ') in (txt,txt[:6]+'\x15'+txt[7:]),'EnGn %d: %r' % (v,text(a)))
     edit(a,0,0x16); a.call(0x20012A2C,(E,127))
-    need(text(a).endswith('rE'),'OP1 Pd wave name: %r' % text(a))
+    need(text(a).endswith('r3'),'OP1 Pd wave name: %r' % text(a))   # 1.31.4: 8 CZ shapes, 127 = r3
     # ALGORITHM knob keeps the Pd bit
     for n in (60,64): a.call(0x20E864,(0,n,100))
     for val in range(0,128,9): a.call(0x2059D0,(14,val,0,0)); mono(a,16)

@@ -1,6 +1,6 @@
-# STROMBOLI 1.31.3 — User Manual
+# STROMBOLI 1.31.4 — User Manual
 
-**Alternative firmware for Korg volca fm2 · English edition · 19 December 2026**
+**Alternative firmware for Korg volca fm2 · English edition · 20 December 2026**
 
 > **Independent, unofficial firmware. Only for the second-generation Korg volca fm2.** Never install on first-generation volca fm. Back up programs and patterns before updating. Firmware-update WAV files contain **data**, not music: connect them to **SYNC IN**, never to speakers or headphones.
 
@@ -13,6 +13,43 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Known issue up to 1.31.2:** changing from **some FM presets** to **Pd** while notes or a pattern are playing, or very heavy Pd settings, could make the display flicker or freeze the instrument. The cause was processor load: Pd ran the whole VA engine plus the phase distortion oscillator. In **1.31.3** Pd has its own, much lighter engine (see "New in 1.31.3").
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
 
+## New in 1.31.4 — More CZ in Pd, unused operators skipped
+
+### The 8 Casio CZ shapes on both lines
+
+`WAvE` of **OP1** and **OP2** in Pd now has the 8 CZ shapes:
+
+| Display | Shape | With DCW open |
+|---|---|---|
+| `SA` | sawtooth | bright saw |
+| `Sq` | square | square |
+| `PU` | pulse | narrow pulse |
+| `rE` | resonance I (saw window) | resonance falling every cycle |
+| `dS` | double sine | two arches per cycle, towards the octave up |
+| `SP` | saw-pulse | half saw, then flat |
+| `r2` | resonance II (triangle window) | resonance rising and falling |
+| `r3` | resonance III (trapezoid window) | full resonance, then falling |
+
+With DCW closed (OP4 at 0) SA, Sq, PU, dS and SP are the sine; the three resonant shapes always keep their window. OP2 no longer has `Si`: the sine is DCW at 0 (a program with OP2 on `Si` now plays `dS`).
+
+### OP3 = noise (CZ noise modulation)
+
+OP3 **level** sets how much noise, its **envelope** when (attack only for breath or percussion, always for dirty sounds). As on the CZ the noise roughens the pitch of both lines from inside, it is not added as a separate sound. OP3 at level 0 = no noise, identical to 1.31.3.
+
+### OPERATOR skips unused operators
+
+In EDIT, OPERATOR +/− only goes round the operators the engine uses:
+
+| Engine | OPERATOR round |
+|---|---|
+| FM | 1 2 3 4 5 6 A |
+| VA | 1 2 3 4 5 A (OP6 unused) |
+| Pd | 1 2 3 4 A (OP5, OP6 unused) |
+
+`WAvE` on the display also shows the role: in Pd OP3 `no` (noise), OP4 `dC` (DCW).
+
+**Processor** (6 voices, filter with two LFOs, emulator): two-line Pd 77% (80% with effects); with noise 85% (88%); heaviest case, two resonant `r3` lines + noise + effects, 90% (peaks 96%). VA with every operator: 91% (94%). Pd stays below VA even with everything on.
+
 ## New in 1.31.3 — Light Pd, Program Change
 
 ### Pd engine: two Casio CZ style lines
@@ -24,7 +61,7 @@ Up to 1.31.2 Pd was the full VA engine (two oscillators, sub/noise, PWM, OSC 2 p
 | OP1 | line 1 — WAvE `SA` `Sq` `PU` `rE`; ratio/detune, level, envelope |
 | OP2 | line 2 — same shapes (`tr` plays as `rE`) plus `Si` sine; its own pitch (ratio and detune: octaves, fifths, beating like the CZ "1+2'"); level 0 = line off |
 | OP4 | DCW — its envelope opens the shape of **both** lines (0 = pure sine) |
-| OP3, OP5, OP6 | not used |
+| OP3, OP5, OP6 | not used (from 1.31.4 OP3 = noise) |
 
 ALGORITHM: **RING** (3, 7, 11, …) multiplies the two lines, every other value **mixes** them. No sub/noise, no OSC 2 pitch envelope, no SYNC/FM/CROSS: those were the heaviest parts.
 
@@ -467,7 +504,7 @@ EDIT page A, `EnGn` = VA. A two-oscillator synth:
 | OP3 | sub / noise — `S1` one octave below OSC 1, `S2` two octaves, `no` noise; level = amount |
 | OP4 | PWM — pulse width of `PU`, with its envelope |
 | OP5 | pitch of OSC 2 — its envelope raises OSC 2 up to one octave |
-| OP6 | unused |
+| OP6 | not used (from 1.31.4 OPERATOR skips it) |
 
 ALGORITHM: 1 MIX, 2 SYNC (OSC 2 restarts with OSC 1), 3 RING, 4 FM (OSC 2 modulates OSC 1), 5 SYNC+FM, 6 MIX with
 OSC 2 an octave up, 7 RING + SUB, 8 CROSS (OSC 1 modulates OSC 2); 9 onwards repeat. Saved in the program; a DX7

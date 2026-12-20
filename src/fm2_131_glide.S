@@ -566,3 +566,72 @@ ext_names:
 ext_name_at:
     .byte 0, 8, 20, 30, 0, 34, 42
     .align 2
+
+/* 1.31.4: the wave tables of the EDIT moved here from the SRAM blob (full) */
+/* 1.31.4 Pd, operators 1..6: OP1, OP2 the CZ shapes (SA Sq PU rE, dS double
+ * sine, SP saw-pulse, r2 / r3 resonance with triangle / trapezoid window),
+ * OP3 noise, OP4 DCW, OP5, OP6 unused */
+pd_wave_names:
+    .ascii "SASqPUrEdSSPr2r3"
+    .ascii "SASqPUrEdSSPr2r3"
+    .ascii "nononononononono"
+    .ascii "dCdCdCdCdCdCdCdC"
+    .ascii "----------------"
+    .ascii "----------------"
+pd_wave_max:
+    .byte 7, 7, 0, 0, 0, 0
+    .align 1
+/* 1.29 VA, operators 1..6: names of the waves (2 characters, 8 each) */
+va_wave_names:
+    .ascii "SASqPUtrSiSiSiSi"
+    .ascii "SASqPUtrSiSiSiSi"
+    .ascii "S1S2nononononono"
+    .ascii "PWPWPWPWPWPWPWPW"
+    .ascii "PiPiPiPiPiPiPiPi"
+    .ascii "----------------"
+va_wave_max:
+    .byte 4, 4, 2, 0, 0, 0
+    .align 2
+
+/* 1.31.4 OPERATOR +/- in EDIT (in place of 0x200129B4: ldrb r3, [r0, #4];
+ * add r1, r3): r0 = Korg edit state, r1 = step. Operators 0..5 = OP1..OP6,
+ * 6 = page A, going round (1.31.2). VA skips OP6, Pd OP5 and OP6: the
+ * operators the engine does not use are never reached. Then the native
+ * store of 0x200129A4. */
+.equ OS_LIVE, 0x20004F5C
+op_step:
+    push {r4, r5}
+    ldrb r3, [r0, #4]
+    ldr r2, =OS_LIVE
+    ldrb r2, [r2, #110]
+    movs r4, #0
+    tst r2, #0x80
+    beq os_dir
+    movs r4, #0x20
+    tst r2, #0x40
+    it ne
+    movne r4, #0x30
+os_dir:
+    movs r5, #1
+    cmp r1, #0
+    it lt
+    movlt r5, #-1
+os_loop:
+    cbz r1, os_done
+    sub r1, r1, r5
+os_next:
+    add r3, r3, r5
+    cmp r3, #6
+    itt hi
+    asrhi r2, r3, #31
+    andhi r3, r2, #6
+    lsr r2, r4, r3
+    tst r2, #1
+    bne os_next
+    b os_loop
+os_done:
+    mov r1, r3
+    pop {r4, r5}
+    ldr r12, =0x200129A5
+    bx r12
+    .ltorg
