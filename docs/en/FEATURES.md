@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — Full feature inventory
+# STROMBOLI 1.31.6 — Full feature inventory
 
 **Scope:** STROMBOLI 1.30.1. Based on original source documentation for 1.30, plus maintainer-confirmed 1.30.1 delay fix. Not all combinations have been verified on hardware.
 
@@ -7,8 +7,8 @@
 | Feature | Behavior | Access |
 |---|---|---|
 | **FM, 6 voices** | Classic six-operator FM with expanded per-operator waveform choices. | `EDIT → operator → WAvE` |
-| **Virtual Analog (VA)** | Two oscillators, sub/noise, pulse-width and oscillator-pitch control; eight algorithm families. | `EDIT → A → EnGn VA` |
-| **Phase Distortion (Pd)** | OP1 CZ-style phase-distortion shapes SA / Sq / PU / rE, DCW controlled by OP4 envelope; some live FM→Pd transitions remain unsafe. | `EDIT → A → EnGn Pd` |
+| **Virtual Analog (VA)** | Two oscillators, sub/noise, pulse-width and oscillator-pitch control; eight modes (ALGORITHM 1–8). EDIT shows only the operators (OP1–5) and parameters it uses. | `EDIT → A → EnGn VA` |
+| **Phase Distortion (Pd)** | Two Casio CZ style lines (OP1, OP2) with the 8 CZ shapes, OP3 noise, DCW from the OP4 envelope; four modes (MIX, OCT, RING, N2). EDIT shows only OP1–4 and the parameters it uses. | `EDIT → A → EnGn Pd` |
 | **Voice allocation** | Six voices shared across up to three parts, with per-part limits. | `FUNC + EDIT → PA / Pb / PC` |
 
 ## Sound design

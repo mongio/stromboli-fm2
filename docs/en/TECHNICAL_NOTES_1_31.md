@@ -102,3 +102,10 @@ Setting the operator directly (`0x200129A4`) keeps the Korg limits.
 - **Pd modes** (`mode & 3` in voice record 0, `+0xA4`): 0 MIX, 1 OCT (reading phase of line 2 doubled: an octave up, continuous because the shapes read 24 bits), 2 RING (as before: 2 and 6), 3 N2 (OP3 noise not added to the phase of line 1). Cost: a couple of instructions per line, about 60 cycles with 6 voices (two-line Pd 3366 = 78%, r3 + r3 + noise + effects 3930 = 91%, peak 4213).
 - **Compatibility:** VA reads `algorithm & 7` as before; Pd RING (3, 7, 11…) stays RING, MIX of old values 1, 5, 9… stays MIX; 2, 6, 10… become OCT, 4, 8, 12… N2.
 - **Tests** `verify_1315.py`: knob (FM 32 positions identical to Korg, VA 8, Pd 4 over the whole travel, engine bits untouched), OCT (line 2 at 264 Hz instead of 132 Hz, line 1 identical), N2 (line 1 identical without noise, line 2 noisy), RING 2 = 6, mode 4 = MIX.
+
+## 1.31.6: PARAMETER skips unused parameters
+
+- **Hook** at the entry of the Korg PARAMETER step `0x20012978` (`ldrb r2,[r0,#4]; cmp r2,#6`, r0 = EDIT state `0x20002A08`, r1 = step) → `par_step` in the glide blob: same wrap as 1.31.2 (operators 0x00..0x16, page A 0x16..0x41), skipping the bits of `pm_mask`, then the Korg stores `0x20012958` / `0x20012968`. The 1.31.2 patches at `0x20012982` / `0x20012996` stay but are no longer reached.
+- **`pm_mask`** (r2 = operator 0..5, 6 = A → r4): FM 0; VA OP3 `0x3C0000` (OSCM FreC FrEf dEtU, 0x12..0x15), VA OP4/OP5 and Pd OP3/OP4 `0x7C0000` (WAvE 0x16 too), A `0x100` (FdbK, 0x16 + 8). Envelope operators only go through `va_env` (EG, level, AMS at `+0xC`), never the record pitch; feedback exists only in the FM kernels.
+- **`op_step`**: after the new operator, if the current parameter (`[r0+2]`) is masked it goes to OLvL 0x11, with `[r0+5] = 0xFF`, `[r0+6] = 0` like the Korg store.
+- **Tests** `verify_1316.py`: full wrap forwards and backwards for every engine and operator (FM 23 / 44, VA OP3 19, OP4-5 18, Pd OP3-4 18, A 43), display after the wrap, OPERATOR onto a masked parameter.

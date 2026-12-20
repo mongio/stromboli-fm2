@@ -106,3 +106,10 @@ L'impostazione diretta dell'operatore (`0x200129A4`) resta con i limiti Korg.
 - **Modi Pd** (`modo & 3` nel record 0 della voce, `+0xA4`): 0 MIX, 1 OCT (la fase di lettura della linea 2 raddoppiata: un'ottava sopra, continua perché le forme leggono 24 bit), 2 RING (come prima: 2 e 6), 3 N2 (il rumore di OP3 non si somma alla fase della linea 1). Costo: un paio di istruzioni per linea, circa 60 cicli con 6 voci (Pd due linee 3366 = 78%, r3 + r3 + rumore + effetti 3930 = 91%, picco 4213).
 - **Compatibilità:** VA legge `algoritmo & 7` come prima; Pd RING (3, 7, 11…) resta RING, MIX dei vecchi valori 1, 5, 9… resta MIX; 2, 6, 10… diventano OCT, 4, 8, 12… N2.
 - **Prove** `verify_1315.py`: manopola (FM 32 posizioni identiche al Korg, VA 8, Pd 4 su tutta la corsa, bit del motore intatti), OCT (linea 2 a 264 Hz invece di 132 Hz, linea 1 identica), N2 (linea 1 identica senza rumore, linea 2 con rumore), RING 2 = 6, modo 4 = MIX.
+
+## 1.31.6: PARAMETER salta i parametri non usati
+
+- **Hook** all'ingresso del passo PARAMETER Korg `0x20012978` (`ldrb r2,[r0,#4]; cmp r2,#6`, r0 = stato EDIT `0x20002A08`, r1 = passo) → `par_step` nel blocco del glide: stesso giro della 1.31.2 (operatori 0x00..0x16, pagina A 0x16..0x41), saltando i bit di `pm_mask`, poi gli store Korg `0x20012958` / `0x20012968`. Le patch della 1.31.2 a `0x20012982` / `0x20012996` restano ma non vengono più raggiunte.
+- **`pm_mask`** (r2 = operatore 0..5, 6 = A → r4): FM 0; VA OP3 `0x3C0000` (OSCM FreC FrEf dEtU, 0x12..0x15), VA OP4/OP5 e Pd OP3/OP4 `0x7C0000` (anche WAvE 0x16), A `0x100` (FdbK, 0x16 + 8). Gli operatori-inviluppo leggono solo `va_env` (EG, livello, AMS a `+0xC`), mai l'intonazione del record; il feedback c'è solo nei kernel FM.
+- **`op_step`**: dopo il nuovo operatore, se il parametro corrente (`[r0+2]`) è mascherato va a OLvL 0x11, con `[r0+5] = 0xFF`, `[r0+6] = 0` come lo store Korg.
+- **Prove** `verify_1316.py`: giro completo avanti e indietro per ogni motore e operatore (FM 23 / 44, VA OP3 19, OP4-5 18, Pd OP3-4 18, A 43), display dopo il giro, OPERATOR su un parametro mascherato.

@@ -630,7 +630,26 @@ os_next:
     bne os_next
     b os_loop
 os_done:
+    /* 1.31.6: on an operator the engine uses only in part, a parameter it
+     * does not use (frequency, wave) moves to OLvL, the last one before */
     mov r1, r3
+    mov r2, r3
+    push {lr}
+    bl pm_mask
+    pop {lr}
+    cmp r2, #6
+    beq os_store
+    ldrb r12, [r0, #2]
+    lsr r12, r4, r12
+    tst r12, #1
+    beq os_store
+    movs r12, #0x11
+    strb r12, [r0, #2]
+    movs r12, #0xff
+    strb r12, [r0, #5]
+    movs r12, #0
+    strb r12, [r0, #6]
+os_store:
     pop {r4, r5}
     ldr r12, =0x200129A5
     bx r12
@@ -658,5 +677,84 @@ al_go:
     cmp r0, #0x1f
     push {r3, r4, r5, r6, r7, lr}
     ldr r12, =0x20014AF5
+    bx r12
+    .ltorg
+
+/* 1.31.6 parameters the engine does not use: r2 = operator 0..5, 6 = page A
+ * -> r4 = mask (bit n = parameter n of the operator, page A parameter
+ * 0x16 + n), r12 clobbered. FM uses everything. VA: OP3 (sub / noise) no
+ * frequency (OSCM FreC FrEf dEtU), OP4 (PWM) and OP5 (pitch of OSC2) are
+ * envelopes: no frequency, no wave. Pd: OP3 (noise) and OP4 (DCW) no
+ * frequency, no wave. VA and Pd: no FdbK (FM feedback) on page A. */
+pm_mask:
+    ldr r12, =OS_LIVE
+    ldrb r12, [r12, #110]
+    tst r12, #0x80
+    beq pm_fm
+    tst r12, #0x40
+    ite eq
+    adreq r4, pm_va
+    adrne r4, pm_pd
+    ldr r4, [r4, r2, lsl #2]
+    bx lr
+pm_fm:
+    movs r4, #0
+    bx lr
+    .align 2
+pm_va:
+    .word 0, 0, 0x3C0000, 0x7C0000, 0x7C0000, 0, 0x100
+pm_pd:
+    .word 0, 0, 0x7C0000, 0x7C0000, 0, 0, 0x100
+
+/* 1.31.6 PARAMETER +/- in EDIT (in place of 0x20012978: ldrb r2, [r0, #4];
+ * cmp r2, #6): r0 = Korg edit state, r1 = step. Goes round like 1.31.2
+ * (operators 0x00..0x16 WAvE, page A 0x16..0x41 dEPt) and skips the
+ * parameters the engine does not use (pm_mask). Then the native stores
+ * 0x20012958 (operator) / 0x20012968 (page A). */
+par_step:
+    push {r4, r5, lr}
+    ldrb r2, [r0, #4]
+    bl pm_mask
+    cmp r2, #6
+    ite eq
+    ldrbeq r3, [r0, #3]
+    ldrbne r3, [r0, #2]
+    movs r5, #1
+    cmp r1, #0
+    it lt
+    movlt r5, #-1
+ps_loop:
+    cbz r1, ps_done
+    sub r1, r1, r5
+ps_next:
+    add r3, r3, r5
+    cmp r2, #6
+    beq ps_a
+    cmp r3, #0x16
+    itt hi
+    asrhi r12, r3, #31
+    andhi r3, r12, #0x16
+    mov r12, r3
+    b ps_chk
+ps_a:
+    cmp r3, #0x41
+    it gt
+    movgt r3, #0x16
+    cmp r3, #0x16
+    it lt
+    movlt r3, #0x41
+    sub r12, r3, #0x16
+ps_chk:
+    lsr r12, r4, r12
+    tst r12, #1
+    bne ps_next
+    b ps_loop
+ps_done:
+    mov r1, r3
+    cmp r2, #6
+    pop {r4, r5, lr}
+    ite eq
+    ldreq r12, =0x20012969
+    ldrne r12, =0x20012959
     bx r12
     .ltorg

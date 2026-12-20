@@ -1,4 +1,4 @@
-"""Build the experimental 1.31.5 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31.6 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.5',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.6',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -605,6 +605,10 @@ def build():
         # 1.31.5: ALGORITHM knob in VA / Pd only over the modes of the engine:
         # cmp r0,#0x1f; push {r3-r7,lr} -> b.w alg_limit (glide blob)
         (0x20014AF0+SRAM_TO_LOGICAL,bytes.fromhex('1f28f8b5'),hook_branch(0x20014AF0,GLIDE_SYMBOLS['alg_limit'],4)),
+        # 1.31.6: PARAMETER +/- skips the parameters the engine does not use (VA / Pd
+        # envelope-only operators: frequency and wave; FdbK): ldrb r2,[r0,#4];
+        # cmp r2,#6 -> b.w par_step (glide blob)
+        (0x20012978+SRAM_TO_LOGICAL,bytes.fromhex('0279062a'),hook_branch(0x20012978,GLIDE_SYMBOLS['par_step'],4)),
         (0x20012F78+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x20012F78,SRAM_SYMBOLS['edit_get_live'],4)),
         (0x2001302C+SRAM_TO_LOGICAL,bytes.fromhex('0379062b'),hook_branch(0x2001302C,SRAM_SYMBOLS['edit_get_stored'],4)),
         (0x20012A2C+SRAM_TO_LOGICAL,bytes.fromhex('08b50346'),hook_branch(0x20012A2C,SRAM_SYMBOLS['edit_set'],4)),

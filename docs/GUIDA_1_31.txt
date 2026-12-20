@@ -1,4 +1,4 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.5 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.6 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
 salvato nel programma. 1.31.1: motore Pd più leggero. 1.31.2: in EDIT
 PARAMETER e OPERATOR +/- girano in tondo. 1.31.3: Pd a due linee
@@ -28,6 +28,12 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.6:
+- EDIT: anche PARAMETER salta i parametri che il motore non usa (FM tutto).
+  VA OP3: niente OSCM FreC FrEf dEtU; VA OP4, OP5 e Pd OP3, OP4 (solo
+  inviluppi): niente OSCM FreC FrEf dEtU WAvE; pagina A in VA e Pd: niente
+  FdbK. Se OPERATOR arriva su un parametro che li' non c'e', va su OLvL.
 
 1.31.5:
 - ALGORITHM in VA e Pd copre solo i modi del motore, su tutta la corsa:

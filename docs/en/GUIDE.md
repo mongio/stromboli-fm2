@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — User Manual
+# STROMBOLI 1.31.6 — User Manual
 
 **Alternative firmware for Korg volca fm2 · English edition · 20 December 2026**
 
@@ -12,6 +12,19 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
 - **Known issue up to 1.31.2:** changing from **some FM presets** to **Pd** while notes or a pattern are playing, or very heavy Pd settings, could make the display flicker or freeze the instrument. The cause was processor load: Pd ran the whole VA engine plus the phase distortion oscillator. In **1.31.3** Pd has its own, much lighter engine (see "New in 1.31.3").
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31.6 — PARAMETER with the engine's parameters only
+
+In EDIT the **PARAMETER** knob now skips, like OPERATOR already does, the parameters the engine does not use: each engine shows only the parameters that actually do something. **FM** is unchanged.
+
+| Engine | Operator | Skipped parameters | Why |
+|---|---|---|---|
+| VA | OP3 (sub/noise) | OSCM FreC FrEf dEtU | the sub follows OSC 1, noise has no pitch (WAvE stays: S1, S2, no) |
+| VA | OP4 (PWM), OP5 (OSC 2 pitch) | OSCM FreC FrEf dEtU WAvE | they are envelopes only |
+| Pd | OP3 (noise), OP4 (DCW) | OSCM FreC FrEf dEtU WAvE | they are envelopes only |
+| VA, Pd | page A | FdbK | feedback belongs to FM only |
+
+All envelope parameters, OLvL, level scaling, OrS, AMS and KvS stay, because they matter on envelope operators. If OPERATOR lands on an operator while you are on a parameter it does not have (e.g. FreC moving from OP2 to OP3 in Pd), the display goes to **OLvL**. No cost for the sound: only navigation changes; stored values are untouched.
 
 ## New in 1.31.5 — ALGORITHM with the engine's modes only
 

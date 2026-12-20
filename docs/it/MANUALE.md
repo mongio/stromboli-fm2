@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — Manuale utente
+# STROMBOLI 1.31.6 — Manuale utente
 
 **Firmware alternativo per Korg volca fm2 · Edizione italiana · 20 dicembre 2026**
 
@@ -12,6 +12,19 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
 - **Problema noto fino alla 1.31.2:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, o con impostazioni Pd molto cariche, il display poteva sfarfallare oppure lo strumento poteva bloccarsi. La causa era il carico del processore: il Pd usava tutto il motore VA più l'oscillatore a distorsione di fase. Nella **1.31.3** il Pd ha un motore proprio, molto più leggero (vedi «Novità della 1.31.3»).
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31.6 — PARAMETER con i soli parametri del motore
+
+In EDIT anche la manopola **PARAMETER** salta, come già OPERATOR, i parametri che il motore non usa: per ogni motore compaiono solo i parametri che fanno davvero qualcosa. In **FM** non cambia niente.
+
+| Motore | Operatore | Parametri saltati | Perché |
+|---|---|---|---|
+| VA | OP3 (sub/rumore) | OSCM FreC FrEf dEtU | il sub segue OSC 1, il rumore non ha intonazione (resta WAvE: S1, S2, no) |
+| VA | OP4 (PWM), OP5 (intonazione OSC 2) | OSCM FreC FrEf dEtU WAvE | sono solo inviluppi |
+| Pd | OP3 (rumore), OP4 (DCW) | OSCM FreC FrEf dEtU WAvE | sono solo inviluppi |
+| VA, Pd | pagina A | FdbK | il feedback è solo dell'FM |
+
+Restano tutti i parametri dell'inviluppo, OLvL, la scala di livello, OrS, AMS e KvS, che negli operatori-inviluppo contano. Se con OPERATOR arrivi su un operatore mentre sei su un parametro che lì non c'è (per esempio FreC passando da OP2 a OP3 nel Pd), il display va su **OLvL**. Nessun costo per il suono: cambia solo la navigazione; i valori salvati non vengono toccati.
 
 ## Novità della 1.31.5 — ALGORITHM con i soli modi del motore
 

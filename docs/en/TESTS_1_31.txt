@@ -1,12 +1,21 @@
-VOLCA FM2 1.31.5 — THINGS TO TEST
+VOLCA FM2 1.31.6 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
 
 INSTALL
 uPdatE, SYS_000...SYS_100, End:
-GL, key 16 = "ST 1.31.5":
+GL, key 16 = "ST 1.31.6":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+PARAMETER (1.31.6)
+Pd, OP4: PARAMETER goes ON EGr1..EGL4 LSbP..KvS OLvL and back to ON (no OSCM FreC FrEf dEtU WAvE):
+Pd, OP3: the same; OP1 and OP2: all, WAvE included:
+VA, OP3: no OSCM FreC FrEf dEtU, WAvE present (S1 S2 no):
+VA, OP4 and OP5: like Pd OP4:
+VA and Pd, page A: FdbK skipped, all the others up to dEPt:
+FM: every parameter as before:
+On FreC of OP2 in Pd, OPERATOR + goes to OP3 on OLvL:
 
 ALGORITHM (1.31.5)
 VA: the ALGORITHM knob goes 1 to 8 over its whole travel, every mode sounds as before:

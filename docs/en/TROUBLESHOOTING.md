@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — Troubleshooting and known issues
+# STROMBOLI 1.31.6 — Troubleshooting and known issues
 
 ## Freeze / display flicker while switching FM → Pd
 

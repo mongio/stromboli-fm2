@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — Quick reference
+# STROMBOLI 1.31.6 — Quick reference
 
 **For the second-generation volca fm2 only.**
 
@@ -14,7 +14,7 @@
 | Effect pages | `FUNC + EDIT → FX / dt / Fb` |
 | Modulation pages | `FUNC + EDIT → MOD / rt / rS (Fo)` |
 | Program Change on/off (1.31.3) | power-on with `FUNC`, key 10: `PrgCh  On` / `PrgCh Off`, REC saves |
-| Pd (1.31.4) | two CZ lines: OP1, OP2 (8 CZ shapes, own pitch), OP3 = noise, OP4 = DCW; ALGORITHM 1 MIX, 2 OCT, 3 RING, 4 N2 (1.31.5; VA 1–8); OPERATOR skips OP5–6 |
+| Pd (1.31.4) | two CZ lines: OP1, OP2 (8 CZ shapes, own pitch), OP3 = noise, OP4 = DCW; ALGORITHM 1 MIX, 2 OCT, 3 RING, 4 N2 (1.31.5; VA 1–8); OPERATOR skips OP5–6; PARAMETER skips frequency and WAvE of OP3/OP4 (1.31.6) |
 | EDIT wrap (1.31.2) | PARAMETER: back from the first parameter → last (on A: dEPt, GLcU, GLti, GLId); OPERATOR − from 1 → A |
 | Glide (1.31) | `EDIT → operator A → GLId (OF / On / LE / dr), GLti, GLcU, dEPt`; MIDI CC 5 time, CC 65 on/off |
 | Filter live | `FUNC + TRANSPOSE (cutoff); FUNC + VELOCITY (resonance)` |

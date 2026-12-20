@@ -1,12 +1,21 @@
-VOLCA FM2 1.31.5 — COSE DA PROVARE
+VOLCA FM2 1.31.6 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.5":
+GL, tasto 16 = "ST 1.31.6":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+PARAMETER (1.31.6)
+Pd, OP4: PARAMETER gira ON EGr1..EGL4 LSbP..KvS OLvL e torna a ON (niente OSCM FreC FrEf dEtU WAvE):
+Pd, OP3: lo stesso; OP1 e OP2: tutti, WAvE compreso:
+VA, OP3: niente OSCM FreC FrEf dEtU, WAvE c'e' (S1 S2 no):
+VA, OP4 e OP5: come Pd OP4:
+VA e Pd, pagina A: FdbK saltato, gli altri tutti fino a dEPt:
+FM: tutti i parametri come prima:
+Su FreC di OP2 in Pd, OPERATOR + porta su OP3 con OLvL:
 
 ALGORITHM (1.31.5)
 VA: la manopola ALGORITHM va da 1 a 8 su tutta la corsa, ogni modo suona come prima:

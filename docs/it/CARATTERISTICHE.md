@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.5 — Caratteristiche complete
+# STROMBOLI 1.31.6 — Caratteristiche complete
 
 **Ambito:** STROMBOLI 1.30.1. Basato sulla documentazione originale 1.30 e sulla correzione delay confermata su hardware. Non tutte le combinazioni sono state verificate sullo strumento.
 
@@ -7,8 +7,8 @@
 | Funzione | Descrizione | Accesso |
 |---|---|---|
 | **FM, 6 voci** | FM classica a sei operatori con forme d'onda alternative per ogni operatore. | `EDIT → operator → WAvE` |
-| **Virtual Analog (VA)** | Due oscillatori, sub/rumore, modulazione PWM e intonazione del secondo oscillatore; otto combinazioni. | `EDIT → A → EnGn VA` |
-| **Phase Distortion (Pd)** | OP1 con forme a distorsione di fase SA / Sq / PU / rE; DCW dall'inviluppo OP4; alcuni cambi FM→Pd possono bloccare lo strumento. | `EDIT → A → EnGn Pd` |
+| **Virtual Analog (VA)** | Due oscillatori, sub/rumore, modulazione PWM e intonazione del secondo oscillatore; otto modi (ALGORITHM 1–8). In EDIT solo gli operatori (OP1–5) e i parametri che usa. | `EDIT → A → EnGn VA` |
+| **Phase Distortion (Pd)** | Due linee in stile Casio CZ (OP1, OP2) con le 8 forme CZ, rumore da OP3, DCW dall'inviluppo di OP4; quattro modi (MIX, OCT, RING, N2). In EDIT solo OP1–4 e i parametri che usa. | `EDIT → A → EnGn Pd` |
 | **Assegnazione delle voci** | Sei voci complessive condivise fino a tre parti, con limiti per parte. | `FUNC + EDIT → PA / Pb / PC` |
 
 ## Programmazione timbrica

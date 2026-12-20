@@ -1,4 +1,4 @@
-STROMBOLI 1.31.5 — MANUALE SINTETICO (volca fm2)
+STROMBOLI 1.31.6 — MANUALE SINTETICO (volca fm2)
 
 Guida completa: LEGGIMI.txt. Qui solo cosa fa cosa.
 
@@ -7,6 +7,8 @@ Guida completa: LEGGIMI.txt. Qui solo cosa fa cosa.
 ================================================================
 EDIT, OPERATOR +/- (1-6 oppure A), manopola PROGRAM = parametro,
 slider VELOCITY = valore. Si suona mentre si modifica.
+In VA e Pd OPERATOR e PARAMETER saltano operatori e parametri che il motore
+non usa (1.31.4-1.31.6): compare solo quello che fa qualcosa.
 Display "A CUtF 64": sigla di 4 lettere, valore 0-99 (50 = zero dove serve
 il segno). Un segno tra sigla e valore = modificato, non ancora salvato.
 
