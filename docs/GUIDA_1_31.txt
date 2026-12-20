@@ -1,4 +1,4 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.4 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.5 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
 salvato nel programma. 1.31.1: motore Pd più leggero. 1.31.2: in EDIT
 PARAMETER e OPERATOR +/- girano in tondo. 1.31.3: Pd a due linee
@@ -28,6 +28,13 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.5:
+- ALGORITHM in VA e Pd copre solo i modi del motore, su tutta la corsa:
+  VA 1-8 (MIX SYNC RING FM SYNC+FM MIX8 RING+SUB CROSS), Pd 1-4: 1 MIX,
+  2 OCT (linea 2 un'ottava sopra), 3 RING, 4 N2 (rumore di OP3 solo sulla
+  linea 2). FM: 32 algoritmi come sempre. I programmi salvati con valori
+  piu' alti suonano come prima (Pd 2, 6, 10... ora OCT; 4, 8, 12... N2).
 
 1.31.4:
 - Pd: le 8 forme del Casio CZ su OP1 e OP2 (WAvE): SA, Sq, PU, rE, dS doppio

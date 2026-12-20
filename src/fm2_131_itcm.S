@@ -167,8 +167,9 @@ p2_more:
  *   OSC2 (OP2, record 4), when its level is not 0: the same PD shapes on its
  *     own pitch (coarse / fine: CZ "1+2'" detune and intervals); OSC2 wave
  *     SA Sq PU tr -> SA Sq PU rE, Si -> sine;
- *   ALGORITHM: RING (modes 2 and 6) multiplies the two lines, every other
- *     mode mixes them.
+ *   ALGORITHM (1.31.5, mode & 3): 0 MIX, 1 OCT (line 2 an octave up),
+ *     2 RING (the two lines multiplied), 3 N2 (MIX, OP3 noise on line 2 only);
+ *     the knob gives 4 positions in Pd (alg_limit, glide blob).
  * No OP3 sub / noise, no OP5 pitch envelope of OSC2, no SYNC / FM / CROSS:
  * about half the work of the VA kernel the Pd used up to 1.31.2.
  * VA_ENV, VA_BODY, VA_SIN, VA_KERNEL_OF come from the builder; the kernel
@@ -204,6 +205,11 @@ pk_quiet:
     cbz r3, pk_two
     ldr r1, [sp]
     add r5, r5, r1
+    ldr r1, [ip, #0xA4]           @ 1.31.5 mode 1 (OCT): line 2 an octave up
+    and r1, r1, #3
+    cmp r1, #1
+    it eq
+    lsleq r5, r5, #1
     ldr r0, [r7, #0x14]
     adds r0, #4
     ldr r2, =PD_OSC
@@ -214,8 +220,13 @@ pk_two:
     blx r9
     movs r0, #0
     cbz r3, pk_mix
+    ldr r1, [ip, #0xA4]           @ 1.31.5 mode 3 (N2): the noise on line 2 only
+    and r1, r1, #3
+    cmp r1, #3
+    beq pk_clean
     ldr r1, [sp, #4]
     add r5, r5, r1
+pk_clean:
     ldr r0, [r7, #0x14]
     subs r0, #1
     ldr r2, =PD_OSC

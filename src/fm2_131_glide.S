@@ -635,3 +635,28 @@ os_done:
     ldr r12, =0x200129A5
     bx r12
     .ltorg
+
+/* 1.31.5 ALGORITHM in VA and Pd: only the modes the engine has. In place of
+ * the entry of the Korg setter 0x20014AF0 (cmp r0, #0x1f; push {r3-r7, lr};
+ * r0 = knob 0..31, also from motion and MIDI): VA 8 positions -> modes 0..7,
+ * Pd 4 positions -> 0..3 (MIX, OCT, RING, N2) over the whole travel. FM
+ * unchanged (32 algorithms). Programs saved with 8..31 play as before (VA
+ * reads algorithm & 7, Pd & 3). */
+alg_limit:
+    ldr r12, =OS_LIVE
+    ldrb r12, [r12, #110]
+    tst r12, #0x80
+    beq al_go
+    cmp r0, #0x1f
+    bhi al_go
+    tst r12, #0x40
+    ite eq
+    lsleq r0, r0, #3
+    lslne r0, r0, #2
+    lsrs r0, r0, #5
+al_go:
+    cmp r0, #0x1f
+    push {r3, r4, r5, r6, r7, lr}
+    ldr r12, =0x20014AF5
+    bx r12
+    .ltorg

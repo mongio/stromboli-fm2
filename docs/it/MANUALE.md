@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.4 — Manuale utente
+# STROMBOLI 1.31.5 — Manuale utente
 
 **Firmware alternativo per Korg volca fm2 · Edizione italiana · 20 dicembre 2026**
 
@@ -12,6 +12,17 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
 - **Problema noto fino alla 1.31.2:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, o con impostazioni Pd molto cariche, il display poteva sfarfallare oppure lo strumento poteva bloccarsi. La causa era il carico del processore: il Pd usava tutto il motore VA più l'oscillatore a distorsione di fase. Nella **1.31.3** il Pd ha un motore proprio, molto più leggero (vedi «Novità della 1.31.3»).
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31.5 — ALGORITHM con i soli modi del motore
+
+In **VA** e **Pd** la manopola ALGORITHM copre, per tutta la sua corsa, solo i modi che il motore ha davvero; il display mostra il numero del modo. In **FM** restano i 32 algoritmi.
+
+| Motore | Posizioni | Modi |
+|---|---|---|
+| VA | 1–8 | 1 MIX, 2 SYNC, 3 RING, 4 FM, 5 SYNC+FM, 6 MIX con OSC 2 un'ottava sopra, 7 RING + SUB, 8 CROSS |
+| Pd | 1–4 | 1 **MIX** (somma delle linee), 2 **OCT** (linea 2 un'ottava sopra la sua intonazione), 3 **RING** (le linee moltiplicate), 4 **N2** (somma, il rumore di OP3 solo sulla linea 2: linea 1 pulita) |
+
+I nuovi modi Pd non pesano sul processore (stesso carico di MIX). **Compatibilità:** i programmi salvati con valori più alti suonano come prima (il VA legge sempre i modi a gruppi di 8; nel Pd 3, 7, 11… restano RING, 1, 5, 9… MIX); un programma Pd con ALGORITHM 2, 6, 10… ora suona OCT, con 4, 8, 12… N2 (conta solo se OP3 ha livello). Anche il motion e il MIDI della manopola seguono le nuove posizioni.
 
 ## Novità della 1.31.4 — Pd più CZ, operatori inutilizzati saltati
 
@@ -63,7 +74,7 @@ Fino alla 1.31.2 il Pd era il motore VA completo (due oscillatori, sub/rumore, P
 | OP4 | DCW — il suo inviluppo apre la forma di **entrambe** le linee (0 = sinusoide pura) |
 | OP3, OP5, OP6 | non usati (dalla 1.31.4 OP3 = rumore) |
 
-ALGORITHM: **RING** (3, 7, 11, …) moltiplica le due linee, tutti gli altri valori le **sommano**. Niente sub/rumore, niente inviluppo di intonazione di OSC 2, niente SYNC/FM/CROSS: sono le parti che pesavano di più.
+ALGORITHM: **RING** (3, 7, 11, …) moltiplica le due linee, tutti gli altri valori le **sommano** (dalla 1.31.5 quattro modi: MIX, OCT, RING, N2). Niente sub/rumore, niente inviluppo di intonazione di OSC 2, niente SYNC/FM/CROSS: sono le parti che pesavano di più.
 
 **Compatibilità:** un programma Pd con il solo OSC 1 (OP2 a livello 0) suona identico alla 1.31.2. Nei programmi Pd che usavano OSC 2, sub/rumore o l'inviluppo di OP5 cambia il suono: OSC 2 diventa una seconda linea a distorsione di fase, sub/rumore e OP5 non suonano più. VA e FM non sono cambiati. Glide, dEPt, filtro ed effetti funzionano come prima.
 
@@ -375,7 +386,7 @@ EDIT pagina A, `EnGn` = VA. È un sintetizzatore a due oscillatori:
 | OP5 | intonazione di OSC 2 — il suo inviluppo alza OSC 2 fino a un'ottava |
 | OP6 | non utilizzato (dalla 1.31.4 OPERATOR lo salta) |
 
-ALGORITHM: 1 MIX, 2 SYNC (OSC 2 riparte con OSC 1), 3 RING, 4 FM (OSC 2 modula OSC 1), 5 SYNC+FM, 6 MIX con OSC 2 un'ottava sopra, 7 RING + SUB, 8 CROSS (OSC 1 modula OSC 2); dal 9 in poi le modalità si ripetono. Il motore viene salvato nel programma; un'importazione DX7 è sempre FM; le parti b e C utilizzano il motore del proprio programma. VA richiede meno CPU di FM.
+ALGORITHM: 1 MIX, 2 SYNC (OSC 2 riparte con OSC 1), 3 RING, 4 FM (OSC 2 modula OSC 1), 5 SYNC+FM, 6 MIX con OSC 2 un'ottava sopra, 7 RING + SUB, 8 CROSS (OSC 1 modula OSC 2); dalla 1.31.5 la manopola ha solo queste 8 posizioni (i programmi salvati con 9–32 ripetono i modi, come prima). Il motore viene salvato nel programma; un'importazione DX7 è sempre FM; le parti b e C utilizzano il motore del proprio programma. VA richiede meno CPU di FM.
 
 ## Catena (CR)
 

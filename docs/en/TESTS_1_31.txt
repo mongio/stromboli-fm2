@@ -1,12 +1,20 @@
-VOLCA FM2 1.31.4 — THINGS TO TEST
+VOLCA FM2 1.31.5 — THINGS TO TEST
 
 Mark OK / PROBLEM / NOT TESTED, with a note if needed.
 First of all: SysEx backup.
 
 INSTALL
 uPdatE, SYS_000...SYS_100, End:
-GL, key 16 = "ST 1.31.4":
+GL, key 16 = "ST 1.31.5":
 Patterns, programs, effects, scales, ratchet, swing and chains as before:
+
+ALGORITHM (1.31.5)
+VA: the ALGORITHM knob goes 1 to 8 over its whole travel, every mode sounds as before:
+Pd: the knob goes 1 to 4: 1 MIX, 2 OCT (line 2 an octave up), 3 RING, 4 N2:
+Pd, N2 with OP3 high: line 1 clean, noise on line 2 only:
+FM: 32 algorithms as always:
+VA/Pd programs saved before with a high ALGORITHM: play as before (Pd RING stays RING):
+Motion of the ALGORITHM knob recorded and played back in VA and Pd:
 
 CZ SHAPES, NOISE, OPERATOR (1.31.4)
 Pd, OP1 WAvE: SA Sq PU rE dS SP r2 r3, each different when OP4 (DCW) opens:

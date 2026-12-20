@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.4 — User Manual
+# STROMBOLI 1.31.5 — User Manual
 
 **Alternative firmware for Korg volca fm2 · English edition · 20 December 2026**
 
@@ -12,6 +12,17 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
 - **Known issue up to 1.31.2:** changing from **some FM presets** to **Pd** while notes or a pattern are playing, or very heavy Pd settings, could make the display flicker or freeze the instrument. The cause was processor load: Pd ran the whole VA engine plus the phase distortion oscillator. In **1.31.3** Pd has its own, much lighter engine (see "New in 1.31.3").
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31.5 — ALGORITHM with the engine's modes only
+
+In **VA** and **Pd** the ALGORITHM knob covers, over its whole travel, only the modes the engine really has; the display shows the mode number. In **FM** the 32 algorithms stay.
+
+| Engine | Positions | Modes |
+|---|---|---|
+| VA | 1–8 | 1 MIX, 2 SYNC, 3 RING, 4 FM, 5 SYNC+FM, 6 MIX with OSC 2 an octave up, 7 RING + SUB, 8 CROSS |
+| Pd | 1–4 | 1 **MIX** (lines summed), 2 **OCT** (line 2 an octave above its pitch), 3 **RING** (lines multiplied), 4 **N2** (mix, OP3 noise on line 2 only: line 1 clean) |
+
+The new Pd modes cost no processor time (same load as MIX). **Compatibility:** programs saved with higher values play as before (VA always reads the modes in groups of 8; in Pd 3, 7, 11… stay RING, 1, 5, 9… MIX); a Pd program with ALGORITHM 2, 6, 10… now plays OCT, with 4, 8, 12… N2 (only matters if OP3 has a level). Motion and MIDI of the knob follow the new positions too.
 
 ## New in 1.31.4 — More CZ in Pd, unused operators skipped
 
@@ -63,7 +74,7 @@ Up to 1.31.2 Pd was the full VA engine (two oscillators, sub/noise, PWM, OSC 2 p
 | OP4 | DCW — its envelope opens the shape of **both** lines (0 = pure sine) |
 | OP3, OP5, OP6 | not used (from 1.31.4 OP3 = noise) |
 
-ALGORITHM: **RING** (3, 7, 11, …) multiplies the two lines, every other value **mixes** them. No sub/noise, no OSC 2 pitch envelope, no SYNC/FM/CROSS: those were the heaviest parts.
+ALGORITHM: **RING** (3, 7, 11, …) multiplies the two lines, every other value **mixes** them (from 1.31.5 four modes: MIX, OCT, RING, N2). No sub/noise, no OSC 2 pitch envelope, no SYNC/FM/CROSS: those were the heaviest parts.
 
 **Compatibility:** a Pd program with OSC 1 only (OP2 level 0) sounds identical to 1.31.2. Pd programs that used OSC 2, sub/noise or the OP5 envelope sound different: OSC 2 becomes a second phase distortion line, sub/noise and OP5 no longer play. VA and FM are unchanged. Glide, dEPt, filter and effects work as before.
 
@@ -507,7 +518,7 @@ EDIT page A, `EnGn` = VA. A two-oscillator synth:
 | OP6 | not used (from 1.31.4 OPERATOR skips it) |
 
 ALGORITHM: 1 MIX, 2 SYNC (OSC 2 restarts with OSC 1), 3 RING, 4 FM (OSC 2 modulates OSC 1), 5 SYNC+FM, 6 MIX with
-OSC 2 an octave up, 7 RING + SUB, 8 CROSS (OSC 1 modulates OSC 2); 9 onwards repeat. Saved in the program; a DX7
+OSC 2 an octave up, 7 RING + SUB, 8 CROSS (OSC 1 modulates OSC 2); from 1.31.5 the knob has only these 8 positions (programs saved with 9–32 repeat the modes, as before). Saved in the program; a DX7
 import is always FM; parts b and C use the engine of their program. VA costs less CPU than FM.
 
 ## Chain (CR)

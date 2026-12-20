@@ -1,12 +1,20 @@
-VOLCA FM2 1.31.4 — COSE DA PROVARE
+VOLCA FM2 1.31.5 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.4":
+GL, tasto 16 = "ST 1.31.5":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+ALGORITHM (1.31.5)
+VA: la manopola ALGORITHM va da 1 a 8 su tutta la corsa, ogni modo suona come prima:
+Pd: la manopola va da 1 a 4: 1 MIX, 2 OCT (linea 2 un'ottava sopra), 3 RING, 4 N2:
+Pd, N2 con OP3 alto: linea 1 pulita, rumore solo sulla linea 2:
+FM: 32 algoritmi come sempre:
+Programmi VA/Pd salvati prima con ALGORITHM alto: suonano come prima (Pd RING resta RING):
+Motion della manopola ALGORITHM registrato e riprodotto in VA e Pd:
 
 FORME CZ, RUMORE, OPERATOR (1.31.4)
 Pd, OP1 WAvE: SA Sq PU rE dS SP r2 r3, ognuna diversa aprendo OP4 (DCW):

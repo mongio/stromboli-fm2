@@ -29,9 +29,11 @@ Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engin
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.31.4 (test release)
+## Version 1.31.5 (test release)
 
 **New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Glide tested on the instrument (1.31).
+
+**1.31.5:** the ALGORITHM knob covers only the modes of the engine over its whole travel: VA 1–8, Pd 1–4 (MIX, OCT with line 2 an octave up, RING, N2 with the OP3 noise on line 2 only); FM keeps 32 algorithms. Older programs play as before.
 
 **1.31.4:** Pd gets the 8 Casio CZ shapes on both lines (SA Sq PU rE, dS double sine, SP saw-pulse, r2 / r3 resonance with triangle / trapezoid window) and OP3 noise modulation (level and envelope roughen the pitch of both lines, CZ style); in EDIT, OPERATOR +/- skips the operators an engine does not use (VA OP6, Pd OP5 and OP6). Pd stays below VA (at most 90% CPU with everything on, six voices and the filter).
 

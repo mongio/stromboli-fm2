@@ -236,6 +236,7 @@ const PD_WAVES=['SA dente (CZ)','Sq quadra (CZ)','PU impulso (CZ)','rE risonante
 const PD_WAVES2=PD_WAVES;
 const ROLES=[[],['OSC 1','OSC 2','sub / rumore','PWM','pitch OSC2','non usato'],['linea 1 (CZ)','linea 2 (CZ)','rumore (noise modulation)','DCW (apertura)','non usato','non usato']];
 const VA_MODES=['MIX','SYNC','RING','FM','SYNC+FM','MIX8','RING+SUB','CROSS'];
+const PD_MODES=['MIX','OCT (linea 2 +1 ottava)','RING','N2 (rumore solo sulla linea 2)'];
 
 /* ---------- UI builders ---------- */
 let autoTimer=null;
@@ -243,8 +244,8 @@ function changed(){draw();if($('pAuto').checked&&out){clearTimeout(autoTimer);au
 function field(parent,label,min,max,get,set,fmt){
   const d=document.createElement('div');d.className='f';
   const l=document.createElement('label');const s=document.createElement('span');s.textContent=label;const b=document.createElement('b');l.append(s,b);
-  const r=document.createElement('input');r.type='range';r.min=min;r.max=max;
-  const upd=()=>{r.value=get();b.textContent=fmt?fmt(+r.value):r.value;};
+  const r=document.createElement('input');r.type='range';r.min=min;r.max=typeof max==='function'?max():max;
+  const upd=()=>{if(typeof max==='function')r.max=max();r.value=get();b.textContent=fmt?fmt(+r.value):r.value;};
   r.oninput=()=>{set(+r.value);b.textContent=fmt?fmt(+r.value):r.value;changed();};
   d.append(l,r);parent.appendChild(d);d.upd=upd;upd();return d;
 }
@@ -263,7 +264,10 @@ function buildProgram(){
   const ni=document.createElement('input');ni.maxLength=10;ni.oninput=()=>{const t=ni.value.padEnd(10,' ');for(let i=0;i<10;i++)P.korg[118+i]=clamp(t.charCodeAt(i),32,126);changed();};
   nameBox.appendChild(ni);nameBox.upd=()=>ni.value=progName(P.korg);g.appendChild(nameBox);W(nameBox);
   W(choice(g,'Motore (EnGn)',['FM','VA','Pd (phase distortion)'],engine,e=>{setEngine(e);buildOps();}));
-  W(field(g,'Algoritmo',1,32,()=>getB(110,0,5)+1,v=>setB(110,0,5,v-1),v=>engine()===1?v+' · '+VA_MODES[(v-1)&7]:engine()===2?v+' · '+(((v-1)&3)===2?'RING':'MIX'):v));
+  // 1.31.5: VA 8 modes, Pd 4 modes, FM 32 algorithms (older programs with higher values play the same)
+  W(field(g,'Algoritmo',1,()=>engine()===1?8:engine()===2?4:32,
+    ()=>{const a=getB(110,0,5);return (engine()===1?a&7:engine()===2?a&3:a)+1;},v=>setB(110,0,5,v-1),
+    v=>engine()===1?v+' · '+VA_MODES[(v-1)&7]:engine()===2?v+' · '+PD_MODES[(v-1)&3]:v));
   W(field(g,'Feedback',0,7,()=>getB(111,0,3),v=>setB(111,0,3,v)));
   W(choice(g,'Osc key sync',['off','on'],()=>getB(111,3,1),v=>setB(111,3,1,v)));
   W(field(g,'Trasposizione',0,48,()=>P.korg[117],v=>P.korg[117]=v,v=>(v-24>0?'+':'')+(v-24)));
@@ -342,8 +346,8 @@ function draw(){
   document.querySelectorAll('.op').forEach(d=>drawEnv(d.svg,d.op));
   const e=engine();
   $('engineHint').textContent=e===0?'FM: 6 operatori, forme d\'onda per operatore (WAvE).':
-   e===1?'VA: OP1 e OP2 oscillatori, OP3 sub o rumore, OP4 larghezza impulso, OP5 pitch di OSC2; ALGORITHM sceglie come si combinano ('+VA_MODES.join(' ')+').':
-   'Pd (1.31.4): due linee Casio CZ. OP1 e OP2 oscillatori a distorsione di fase con le 8 forme del CZ (SA Sq PU rE dS SP r2 r3) e intonazione propria; OP3 rumore (noise modulation: livello e inviluppo sporcano l\'intonazione delle due linee); l\'inviluppo di OP4 apre la forma (DCW) di entrambe; ALGORITHM: RING (3, 7, 11…) moltiplica le due linee, gli altri le sommano. OP5 e OP6 non usati (sul volca OPERATOR li salta).';
+   e===1?'VA: OP1 e OP2 oscillatori, OP3 sub o rumore, OP4 larghezza impulso, OP5 pitch di OSC2; ALGORITHM (1.31.5: 8 posizioni) sceglie come si combinano ('+VA_MODES.join(' ')+').':
+   'Pd (1.31.4): due linee Casio CZ. OP1 e OP2 oscillatori a distorsione di fase con le 8 forme del CZ (SA Sq PU rE dS SP r2 r3) e intonazione propria; OP3 rumore (noise modulation: livello e inviluppo sporcano l\'intonazione delle due linee); l\'inviluppo di OP4 apre la forma (DCW) di entrambe; ALGORITHM (1.31.5, 4 modi): 1 MIX somma, 2 OCT linea 2 un\'ottava sopra, 3 RING moltiplica le due linee, 4 N2 rumore solo sulla linea 2. OP5 e OP6 non usati (sul volca OPERATOR li salta).';
 }
 
 /* ---------- program actions ---------- */
