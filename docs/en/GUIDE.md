@@ -22,7 +22,7 @@ In **VA** and **Pd** the ALGORITHM knob covers, over its whole travel, only the 
 | VA | 1–8 | 1 MIX, 2 SYNC, 3 RING, 4 FM, 5 SYNC+FM, 6 MIX with OSC 2 an octave up, 7 RING + SUB, 8 CROSS |
 | Pd | 1–4 | 1 **MIX** (lines summed), 2 **OCT** (line 2 an octave above its pitch), 3 **RING** (lines multiplied), 4 **N2** (mix, OP3 noise on line 2 only: line 1 clean) |
 
-The new Pd modes cost no processor time (same load as MIX). **Compatibility:** programs saved with higher values play as before (VA always reads the modes in groups of 8; in Pd 3, 7, 11… stay RING, 1, 5, 9… MIX); a Pd program with ALGORITHM 2, 6, 10… now plays OCT, with 4, 8, 12… N2 (only matters if OP3 has a level). Motion and MIDI of the knob follow the new positions too.
+The new Pd modes cost very little: about +1.5% processor over 1.31.4 (two-line Pd 78%, heaviest case with two `r3` lines, noise and effects 91%, peaks 98%; VA with everything 94%). **Compatibility:** programs saved with higher values play as before (VA always reads the modes in groups of 8; in Pd 3, 7, 11… stay RING, 1, 5, 9… MIX); a Pd program with ALGORITHM 2, 6, 10… now plays OCT, with 4, 8, 12… N2 (only matters if OP3 has a level). Motion and MIDI of the knob follow the new positions too.
 
 ## New in 1.31.4 — More CZ in Pd, unused operators skipped
 

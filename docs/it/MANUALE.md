@@ -22,7 +22,7 @@ In **VA** e **Pd** la manopola ALGORITHM copre, per tutta la sua corsa, solo i m
 | VA | 1–8 | 1 MIX, 2 SYNC, 3 RING, 4 FM, 5 SYNC+FM, 6 MIX con OSC 2 un'ottava sopra, 7 RING + SUB, 8 CROSS |
 | Pd | 1–4 | 1 **MIX** (somma delle linee), 2 **OCT** (linea 2 un'ottava sopra la sua intonazione), 3 **RING** (le linee moltiplicate), 4 **N2** (somma, il rumore di OP3 solo sulla linea 2: linea 1 pulita) |
 
-I nuovi modi Pd non pesano sul processore (stesso carico di MIX). **Compatibilità:** i programmi salvati con valori più alti suonano come prima (il VA legge sempre i modi a gruppi di 8; nel Pd 3, 7, 11… restano RING, 1, 5, 9… MIX); un programma Pd con ALGORITHM 2, 6, 10… ora suona OCT, con 4, 8, 12… N2 (conta solo se OP3 ha livello). Anche il motion e il MIDI della manopola seguono le nuove posizioni.
+I nuovi modi Pd pesano pochissimo: circa +1,5% di processore rispetto alla 1.31.4 (Pd a due linee 78%, caso più pesante con due linee `r3`, rumore ed effetti 91%, picchi 98%; VA con tutto 94%). **Compatibilità:** i programmi salvati con valori più alti suonano come prima (il VA legge sempre i modi a gruppi di 8; nel Pd 3, 7, 11… restano RING, 1, 5, 9… MIX); un programma Pd con ALGORITHM 2, 6, 10… ora suona OCT, con 4, 8, 12… N2 (conta solo se OP3 ha livello). Anche il motion e il MIDI della manopola seguono le nuove posizioni.
 
 ## Novità della 1.31.4 — Pd più CZ, operatori inutilizzati saltati
 
