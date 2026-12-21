@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — User Manual
+# STROMBOLI 1.31.9 — User Manual
 
 **Alternative firmware for Korg volca fm2 · English edition · 20 December 2026**
 
@@ -12,6 +12,20 @@ This manual documents the full feature set introduced through STROMBOLI **1.30**
 - **Additional source correction:** PD oscillator waveform index mapping and bounds checking. This is **not** a confirmed cure for the live-switching crash.
 - **Known issue up to 1.31.2:** changing from **some FM presets** to **Pd** while notes or a pattern are playing, or very heavy Pd settings, could make the display flicker or freeze the instrument. The cause was processor load: Pd ran the whole VA engine plus the phase distortion oscillator. In **1.31.3** Pd has its own, much lighter engine (see "New in 1.31.3").
 - The version shown by the Korg bootloader can remain **1.11 by design** to permit the official 1.12 recovery updater; the historical 1.30 guide also describes a separate beta-version display. Do not rely on that historical label alone to identify an independently built 1.30.1 image.
+
+## New in 1.31.9 — STROMBOLI answers (still to be fixed)
+
+**Known issue (first test on the instrument, 21/12/2026):** the STROMBOLI answers still do not reach the computer. The editor reads only the Korg part of programs and patterns and uses defaults for the STROMBOLI part; reading in blocks does not work. Sending to the volca works. Do not send back to the volca, after reading them with the editor, sounds or patterns with STROMBOLI settings you care about.
+
+Up to 1.31.8 the volca received STROMBOLI messages but never sent the answers: when reading a program or a pattern, the editor silently used default filter, LFO, effects, glide, probabilities, conditions and the rest (engine and waves did arrive, since they travel in the Korg dump). Now the answers leave from the firmware MIDI poll, like the Korg dumps. The same goes for reading patterns in blocks (to be confirmed on the instrument).
+
+## New in 1.31.8 — fix and keyboard
+
+1.31.7 did not answer block requests on the instrument: the code sat in a memory zone used by the processor stack. 1.31.8 moves it to a safe zone (to be confirmed on the instrument). The editor also gets an **on-screen keyboard** at the bottom (two octaves, mouse or keys A W S E D F T G Y H U J K, Z / X for the octave, adjustable velocity) and a **Program Change** button (program 1–64 on the chosen channel).
+
+## New in 1.31.7 — reading patterns in blocks (editor)
+
+For MIDI interfaces that lose long SysEx, such as the **Zoom L6max** (after the Korg dump of a pattern, 2196 bytes, it stops passing MIDI until USB is unplugged), the editor can read patterns in **16 short messages** of 148 bytes. Turn it on with the **"pattern a blocchi"** box at the top of the editor (the choice is remembered). Nothing changes on the volca: the pattern read in blocks is the same as the Korg dump. Sending patterns to the volca still uses the Korg dump.
 
 ## New in 1.31.6 — PARAMETER with the engine's parameters only
 

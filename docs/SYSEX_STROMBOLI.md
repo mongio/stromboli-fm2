@@ -13,6 +13,9 @@ F0 7D 53 54 01 cmd type num [dati] F7
   - `01` blocco del programma in uso (`num` = 0); suona subito
   - `02` blocco del pattern nello slot `num` (0–15)
   - `03` blocco del pattern in uso (`num` = 0); suona subito
+  - `04` (1.31.7, solo richiesta) pattern Korg dello slot `num` (0–15) a blocchi: `F0 7D 53 54 01 02 04 num blk F7`,
+    blk 0–15; risposta `F0 7D 53 54 01 01 04 num blk [120 byte impacchettati] F7` (148 byte). I 16 blocchi in fila
+    sono i 1920 byte del dump Korg 0x4C. Per le interfacce che perdono i SysEx lunghi (Zoom L6max).
 - `dati`: il blocco impacchettato 7 su 8 come nei dump Korg (un byte con i bit alti, poi fino a 7 byte).
 - Blocco del programma, 48 byte: `0 'S'  1 versione 1  2–11 filtro  12–17 LFO 1  18–23 LFO 2  24–36 riservati, 37 GLId 38 GLti 39 GLcU 40 dEPt (glide, 1.31: 0 nei blocchi più vecchi = glide spento), 41–46 0
   47 controllo = (somma 0..46) ^ 0xA5`.

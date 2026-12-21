@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — Quick reference
+# STROMBOLI 1.31.9 — Quick reference
 
 **For the second-generation volca fm2 only.**
 

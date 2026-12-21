@@ -29,9 +29,15 @@ Download the HTML file and open it in Chrome or Edge (Web MIDI): programs (engin
 
 ![Audio routing](docs/diagrams/signal-path.svg)
 
-## Version 1.31.6 (test release)
+## Version 1.31.9 (test release)
 
 **New:** glide in EDIT, page A, after L2dv — `GLId` (OF / On / LE legato / dr drift), `GLti` time (5 ms – 3 s), `GLcU` curve (constant time or per octave), `dEPt` pitch instability in every mode. Saved in the program; programs from older versions play with glide off, and a program with glide is still valid on 1.30.1. No CPU cost with glide off. Glide tested on the instrument (1.31).
+
+**1.31.9 (test release, known issue):** on the instrument the STROMBOLI SysEx answers still do not reach the computer (first test, 21/12/2026); the editor then reads only the Korg part of programs and patterns and uses defaults for the STROMBOLI part, and reading patterns in blocks does not work. Sending to the volca works. Change in this build: the STROMBOLI SysEx answers (program and pattern blocks, pattern in 16 blocks) now leave from the Korg MIDI poll like the Korg dumps; up to 1.31.8 they were sent from the MIDI receive and never left the instrument (the editor fell back silently to default filter, LFO, effects, probabilities…).
+
+**1.31.8:** fixes 1.31.7, whose block answers did not reach the editor on the instrument (the code sat in the main-stack zone at the top of section ff12); the editor gets an on-screen keyboard (two octaves, mouse or computer keys) and a Program Change button.
+
+**1.31.7:** the editor can read patterns in 16 short blocks (STROMBOLI SysEx type 4, 148 bytes each) for MIDI interfaces that lose long SysEx, such as the Zoom L6max; box "pattern a blocchi" at the top of the editor. Nothing else changes on the instrument.
 
 **1.31.6:** in EDIT, PARAMETER skips the parameters an engine does not use, like OPERATOR: VA OP3 has no frequency parameters, VA OP4/OP5 and Pd OP3/OP4 (envelopes only) neither frequency nor WAvE, and FdbK is skipped on page A in VA and Pd. FM unchanged.
 

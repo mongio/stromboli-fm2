@@ -41,6 +41,20 @@ LIVE,STORED,BANK = w.LIVE,w.STORED,w.BANK
 VA_NAMES = ['SAu','SQR','P25','P12','TRI','SIN','NOI','S-H']
 
 
+
+def native_poll(a,rounds=200):
+    """1.31.9: STROMBOLI answers leave from the Korg MIDI poll (0x200141A8,
+    hooked to sx_poll), as the Korg dumps: run it until nothing is pending."""
+    import build_patch
+    pend = build_patch.SRAM_SYMBOLS['sx_header']+9
+    # 0x200153F0 -> 0x2021C1 reads byte 0x20001DB0: at 0 the poll drops the dump
+    # in progress. On the instrument it is set (the Korg dumps leave from here).
+    a.u.mem_write(0x20001DB0,b'\x01')
+    for _ in range(rounds):
+        a.call(0x200141A8,())
+        if not a.data(0x20002E60+0x14,1)[0] & 0x10 and not a.data(pend,1)[0]:
+            break
+
 def need(ok,msg):
     if not ok: raise AssertionError(msg)
 
@@ -812,9 +826,8 @@ def verify_sysex_blocks(original,patched):
     a.hook(0x20014F58,lambda: a.return_(4096))
     def request(ty,num):
         out.clear(); send(head(2,ty,num)+b'\xf7')
-        for _ in range(200):
-            if not a.data(0x20002E60+0x14,1)[0] & 0x10: break
-            a.call(0x20013E18,(0,))
+        need(out == [],'1.31.9: answer sent from the MIDI receive instead of the poll')
+        native_poll(a)
         return bytes(out)
     got = request(0,21)
     need(got[:8] == head(1,0,21) and got[-1] == 0xF7 and native.unpack7(got[8:-1])[:48] == bytes(prog),'Answer program 21: '+got.hex())

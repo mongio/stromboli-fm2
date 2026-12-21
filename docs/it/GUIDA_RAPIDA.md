@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — Guida rapida
+# STROMBOLI 1.31.9 — Guida rapida
 
 **Solo per volca fm2 di seconda generazione.**
 

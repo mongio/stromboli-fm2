@@ -109,3 +109,24 @@ Setting the operator directly (`0x200129A4`) keeps the Korg limits.
 - **`pm_mask`** (r2 = operator 0..5, 6 = A → r4): FM 0; VA OP3 `0x3C0000` (OSCM FreC FrEf dEtU, 0x12..0x15), VA OP4/OP5 and Pd OP3/OP4 `0x7C0000` (WAvE 0x16 too), A `0x100` (FdbK, 0x16 + 8). Envelope operators only go through `va_env` (EG, level, AMS at `+0xC`), never the record pitch; feedback exists only in the FM kernels.
 - **`op_step`**: after the new operator, if the current parameter (`[r0+2]`) is masked it goes to OLvL 0x11, with `[r0+5] = 0xFF`, `[r0+6] = 0` like the Korg store.
 - **Tests** `verify_1316.py`: full wrap forwards and backwards for every engine and operator (FM 23 / 44, VA OP3 19, OP4-5 18, Pd OP3-4 18, A 43), display after the wrap, OPERATOR onto a masked parameter.
+
+## 1.31.7: patterns in blocks (STROMBOLI SysEx type 4)
+
+- Reason: the Zoom L6max loses long SysEx from MIDI IN to USB (256-byte pieces; after a USB transfer not finished within 100 ms its firmware 1.10 stays "busy" until USB is unplugged). Programs (~170 bytes) pass, the Korg pattern dump (2196 bytes) does not.
+- Request `F0 7D 53 54 01 02 04 slot blk F7` (slot 0..15, blk 0..15) → answer `F0 7D 53 54 01 01 04 slot blk [120 bytes packed 7-in-8] F7`, 148 bytes. Source: RAM bank `[ROOT] + slot * 0x780 + blk * 120`, the same as the Korg dump 0x4C (`0x20013FA4` fills its buffer with `0x200134D0`).
+- Code: `sx_message` (SRAM blob) takes type 4 as a request only and calls `sx_chunk` in the glide blob (moved into `sx_send` in 1.31.8, see below). `sx_chunk`: pump busy (bit 0x10 of `0x20002E60+0x14`) = drop, 120 bytes to `0x2001D126`, 9-byte header through `0x20015379`, data through the Korg pump `0x20013DF5` (packed, F7 at the end).
+- Editor: box "pattern a blocchi" (localStorage), `reqPatternBlocks`: 16 requests, 1 s timeout, 3 tries per block.
+- Tests `verify_1317.py`: three slots, 16 blocks each = bank, 148 bytes, no status byte inside, out-of-range requests ignored, type 4 data ignored, same source as the Korg dump, type 2 request and Korg dump received after the blocks.
+
+## 1.31.8: type 4 out of the stack zone
+
+- On the instrument 1.31.7 did not answer: `sx_chunk` sat at `0x2000FF6C–0x2000FFF0`, the top of section ff12 copied to `0x20006000`, where the main stack grows down (initial MSP `0x20010000`, literal at logical `0x700`). The emulator does not use it, so the tests passed.
+- Type 4 now lives in `sx_send` (SRAM blob, end `0x2001B020`): r2 = block, 9-byte header for type 4 (`sx_header` 4 bytes longer), source `[ROOT] + slot * 0x780 + blk * 120`. `GLIDE_LIMIT` lowered to `0x2000FF70`: the stack is above.
+- Editor: on-screen keyboard and Program Change (`0xC0 | channel, program - 1`).
+
+## 1.31.9: STROMBOLI answers from the MIDI poll
+
+- Mario's test with the U-24 and MIDI Monitor: the Korg dumps arrive, no STROMBOLI answer (not even types 0/1/2); STROMBOLI reception works (filter sent and heard). Up to 1.31.8 `sx_message` called `sx_send` inside the reception of the F7 byte (hook 0x200146EC); on the instrument nothing comes out, in the emulator it does.
+- Now `sx_message` only marks the request in `sx_header` (+9 type + 1, +10 num, +8 block). Hook at 0x200141A8 (first instruction of the Korg MIDI poll, `PUSH.W {r3-r11,lr}`) → `sx_poll_v` (SRAM) → entry +20 of the flash blob table → `sx_poll`: with a request and the pump free (bit 0x10 of `0x20002E60+0x14`) it calls `sx_send`, then runs the displaced PUSH and goes back to 0x200141AC. Same path as the Korg dumps.
+- Tests: in the emulator the poll drops the dump in progress when byte `0x20001DB0` (read by 0x200153F0 → 0x2021C1) is 0; the tests set it to 1 as on the instrument, where the Korg dumps leave from there. `verify_1317`: blocks, ignored requests, real Korg dump 0x1C equal to the blocks, Korg and STROMBOLI requests back to back (both answered). `verify_129`: STROMBOLI answers from the poll, no answer inside the reception.
+- Space: SRAM up to 0x2001B030 (limit 0x2001B040), flash blob up to 0x20FFCC (limit 0x20FFF0).

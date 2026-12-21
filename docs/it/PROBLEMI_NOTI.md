@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — Problemi noti e diagnosi
+# STROMBOLI 1.31.9 — Problemi noti e diagnosi
 
 ## Freeze o flickering nel passaggio FM → Pd
 
@@ -27,3 +27,7 @@ I dump Korg standard non includono necessariamente tutti i blocchi di estensione
 ## Segnalazione di un bug
 
 Annotare programma/pattern iniziale, motore, note suonate, numero di voci, effetti attivi, PLAY/STOP, sequenza di comandi e riproducibilità dopo riavvio. Conservare il preset problematico.
+
+## Risposte STROMBOLI (1.29–1.31.9)
+
+Sullo strumento il volca riceve i messaggi STROMBOLI (l'invio dall'editor funziona) ma le sue risposte non arrivano al computer, con nessuna interfaccia (prova con Zoom U-24 e MIDI Monitor, 21/12/2026). L'editor legge quindi solo la parte Korg e usa i default per filtro, LFO, effetti, glide, probabilità e il resto; la lettura dei pattern a blocchi non funziona. La 1.31.9 sposta le risposte nel ciclo MIDI del firmware: non basta. In corso.

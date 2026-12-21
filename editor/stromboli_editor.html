@@ -46,6 +46,15 @@ tr:hover{background:#2a221b;cursor:pointer}
 .step input[type=range]{writing-mode:vertical-lr;direction:rtl;height:90px;width:22px}
 .step select{font-size:11px;padding:1px;width:100%}
 .alg{font:12px monospace;color:var(--ember)}
+#kbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0f0d0a;border-top:2px solid var(--lava);padding:6px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#kbar.hid #kb{display:none}
+#kb{position:relative;height:74px;flex:1 1 560px;min-width:420px;user-select:none;touch-action:none}
+#kb .w,#kb .b{position:absolute;top:0;border:1px solid #000;border-radius:0 0 5px 5px;cursor:pointer}
+#kb .w{background:#efe6d8;height:74px;z-index:1}
+#kb .b{background:#1b1712;height:46px;z-index:2}
+#kb .on{background:var(--lava)!important}
+#kb .w span{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10px;color:#7a6a5a}
+body{padding-bottom:96px}
 </style>
 </head>
 <body>
@@ -54,6 +63,7 @@ tr:hover{background:#2a221b;cursor:pointer}
   <label>MIDI out <select id="midiOut"></select></label>
   <label>MIDI in <select id="midiIn"></select></label>
   <label>canale <select id="chan"></select></label>
+  <label title="Legge i pattern in 16 blocchi corti (STROMBOLI 1.31.9 o successivo): serve con le interfacce che perdono i SysEx lunghi, come la Zoom L6max">pattern a blocchi <input type="checkbox" id="patBlocks"></label>
   <button id="connect" class="main">Collega</button>
   <span id="status">Apri con Chrome o Edge; consenti l'accesso MIDI (SysEx).</span>
 </header>
@@ -137,9 +147,19 @@ tr:hover{background:#2a221b;cursor:pointer}
   <p>Collega l'uscita MIDI del computer al MIDI IN del volca fm2 e, per leggere, il MIDI OUT del volca all'ingresso del computer. Usa Chrome o Edge (Safari non ha il MIDI). Il volca deve avere STROMBOLI 1.30 o successivo: le versioni precedenti ignorano i messaggi STROMBOLI (filtro, LFO, effetti, motion). Il glide (GLId, GLti, GLcU, dEPt) suona dalla 1.31: la 1.30.1 accetta il blocco e lo ignora.</p>
   <p>Un programma si invia in due messaggi: il dump Korg (parametri FM, forme d'onda, motore) e il blocco STROMBOLI (filtro e LFO), in quest'ordine. Un pattern: dump Korg del pattern, poi il blocco degli effetti e del motion.</p>
   <p>"Invia al programma in uso" fa sentire subito il suono senza salvarlo; per tenerlo usa "Scrivi nello slot" (o SAVE sul volca). I file .json salvati qui contengono tutto (anche i 12 byte Korg del programma che l'editor non tocca).</p>
+  <p>"Pattern a blocchi" (in alto, 1.31.7): l'editor legge i pattern in 16 messaggi corti invece del dump Korg da 2196 byte. Serve con le interfacce MIDI che perdono i SysEx lunghi (per esempio la Zoom L6max, che dopo un dump lungo smette di far passare il MIDI finché non si stacca l'USB). Richiede STROMBOLI 1.31.9 o successivo; la scelta resta memorizzata nel browser.</p>
   <p class="hint">Formato dei messaggi STROMBOLI: docs/SYSEX_STROMBOLI.md nel repository.</p></div>
 </section>
 </main>
+<div id="kbar">
+  <button id="kbHide" title="Mostra o nascondi la tastiera">Tastiera</button>
+  <label>ottava <button id="octDn">−</button> <b id="octV">C3</b> <button id="octUp">+</button></label>
+  <label>velocity <input type="number" id="kbVel" min="1" max="127" value="100"></label>
+  <div id="kb"></div>
+  <label title="Program Change sul canale scelto: numero del programma del volca, 1–64">Program Change <input type="number" id="pcNum" min="1" max="64" value="1"></label>
+  <button id="pcSend">Invia</button>
+  <span class="hint">tasti A W S E D F T G Y H U J K · Z X ottava</span>
+</div>
 <input type="file" id="file" hidden>
 <script>
 "use strict";
@@ -148,7 +168,7 @@ const $=id=>document.getElementById(id);
 const pack7=d=>{const o=[];for(let s=0;s<d.length;s+=7){const c=d.slice(s,s+7);let m=0;c.forEach((x,i)=>m|=((x>>7)&1)<<i);o.push(m,...c.map(x=>x&127));}return o;};
 const unpack7=d=>{const o=[];for(let s=0;s<d.length;s+=8){const g=d.slice(s,s+8);for(let i=1;i<g.length;i++)o.push(g[i]|(((g[0]>>(i-1))&1)<<7));}return o;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const status=(t,k)=>{const s=$('status');s.textContent=t;s.className=k||'';};
+const status=(t,k)=>{const s=$('status');s.textContent=t;s.title=t;s.className=k||'';};
 const download=(name,data,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
 const pickFile=accept=>new Promise(res=>{const f=$('file');f.accept=accept;f.value='';f.onchange=()=>res(f.files[0]);f.click();});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -186,15 +206,34 @@ async function sendProgram(p,slot){ // slot null = in uso
   if(slot==null){send(korgData(0x42,null,p.korg));await sleep(60);send(st(1,1,0,sealExt(p.block.slice())));}
   else{send(korgData(0x4E,slot,p.korg));await sleep(120);send(st(1,0,slot,sealExt(p.block.slice())));}
 }
+// 1.31.7: the Korg pattern in 16 blocks of 120 bytes (STROMBOLI type 4, 148-byte answers)
+async function reqPatternBlocks(slot){
+  const k=[];
+  for(let blk=0;blk<16;blk++){
+    let part=null;
+    for(let tryN=0;tryN<3&&!part;tryN++){
+      const q=expect(d=>isSt(d,4,slot)&&d[8]===blk?unpack7(d.slice(9,-1)).slice(0,120):undefined,1000);
+      send([0xF0,0x7D,0x53,0x54,0x01,0x02,0x04,slot,blk,0xF7]);
+      try{part=await q;}catch(e){if(blk===0&&tryN===2)throw new Error('il volca non risponde ai blocchi (serve la 1.31.9)');}
+    }
+    if(!part||part.length<120)throw new Error('blocco '+(blk+1)+'/16 non arrivato');
+    k.push(...part);
+  }
+  return k;
+}
 async function reqPattern(slot){
-  const p=expect(d=>isKorg(d,0x4C,slot)?unpack7(d.slice(8,-1)):undefined,4000);
-  send(korg(0x1C,[slot]));const k=(await p).slice(0,1920);
+  let k;
+  if($('patBlocks').checked)k=await reqPatternBlocks(slot);
+  else{const p=expect(d=>isKorg(d,0x4C,slot)?unpack7(d.slice(8,-1)):undefined,4000);
+    send(korg(0x1C,[slot]));k=(await p).slice(0,1920);}
   let b=null;
   try{const q=expect(d=>isSt(d,2,slot)?unpack7(d.slice(8,-1)).slice(0,52):undefined,1200);send(st(2,2,slot));b=await q;}catch(e){}
   return {korg:k,block:okPat(b)?b:PAT_DEFAULT.slice(),stromboli:okPat(b)};
 }
 async function sendPattern(t,slot){send(korgData(0x4C,slot,t.korg));await sleep(250);send(st(1,2,slot,sealPat(t.block.slice())));}
 
+(function(){const c=$('patBlocks');try{c.checked=localStorage.getItem('stromboliPatBlocks')==='1';}catch(e){}
+  c.onchange=()=>{try{localStorage.setItem('stromboliPatBlocks',c.checked?'1':'0');}catch(e){}};})();
 async function initMidi(){
   try{access=await navigator.requestMIDIAccess({sysex:true});}catch(e){status('Accesso MIDI negato o non disponibile (usa Chrome/Edge).','bad');return;}
   const fill=(sel,ports)=>{sel.innerHTML='';for(const p of ports.values()){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);}};
@@ -456,6 +495,47 @@ $('tRestore').onclick=async()=>{const f=await pickFile('.json');if(!f)return;try
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id===b.dataset.tab));});
 buildProgram();buildPattern();
 if(navigator.requestMIDIAccess)initMidi();else status('Questo browser non ha il MIDI: usa Chrome o Edge.','bad');
+
+/* ---- tastiera su schermo e Program Change (1.31.7) ---- */
+(function(){
+  const kb=$('kb');let base=48;const keys={};const held=new Set();
+  const WHITE=[0,2,4,5,7,9,11],NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const ch=()=>(+$('chan').value)&15;
+  const vel=()=>Math.max(1,Math.min(127,+$('kbVel').value||100));
+  function on(n){if(held.has(n))return;held.add(n);try{send([0x90|ch(),n,vel()]);}catch(e){status(e.message,'bad');}mark(n,true);}
+  function off(n){if(!held.has(n))return;held.delete(n);try{send([0x80|ch(),n,0]);}catch(e){}mark(n,false);}
+  function mark(n,v){const k=keys[n-base];if(k)k.classList.toggle('on',v);}
+  function allOff(){[...held].forEach(off);}
+  function draw(){
+    allOff();kb.innerHTML='';const nW=15,wW=100/nW;let w=0;
+    for(let i=0;i<25;i++){const pc=i%12;if(!WHITE.includes(pc))continue;
+      const d=document.createElement('div');d.className='w';d.style.left=(w*wW)+'%';d.style.width=wW+'%';
+      if(pc===0){const sp=document.createElement('span');sp.textContent='C'+(Math.floor((base+i)/12)-1);d.appendChild(sp);}
+      d.dataset.i=i;kb.appendChild(d);keys[i]=d;w++;}
+    w=0;for(let i=0;i<25;i++){const pc=i%12;if(WHITE.includes(pc)){w++;continue;}
+      const d=document.createElement('div');d.className='b';d.style.left=(w*wW-wW*0.3)+'%';d.style.width=(wW*0.6)+'%';
+      d.dataset.i=i;kb.appendChild(d);keys[i]=d;}
+    $('octV').textContent='C'+(Math.floor(base/12)-1);
+  }
+  let down=null;
+  kb.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-i]');if(!t)return;kb.setPointerCapture(e.pointerId);down=base+(+t.dataset.i);on(down);});
+  kb.addEventListener('pointermove',e=>{if(down==null)return;const t=document.elementFromPoint(e.clientX,e.clientY);const k=t&&t.closest&&t.closest('#kb [data-i]');if(!k)return;const n=base+(+k.dataset.i);if(n!==down){off(down);down=n;on(n);}});
+  const up=()=>{if(down!=null){off(down);down=null;}};
+  kb.addEventListener('pointerup',up);kb.addEventListener('pointercancel',up);
+  const MAP='awsedftgyhujk';
+  const typing=e=>{const t=e.target;return t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA');};
+  document.addEventListener('keydown',e=>{if(typing(e)||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+    if(k==='z'){shift(-12);return;}if(k==='x'){shift(12);return;}
+    const i=MAP.indexOf(k);if(i<0||e.repeat)return;e.preventDefault();on(base+i);});
+  document.addEventListener('keyup',e=>{const i=MAP.indexOf(e.key.toLowerCase());if(i>=0)off(base+i);});
+  window.addEventListener('blur',allOff);
+  function shift(d){const b=base+d;if(b<12||b>96)return;base=b;draw();}
+  $('octDn').onclick=()=>shift(-12);$('octUp').onclick=()=>shift(12);
+  $('kbHide').onclick=()=>{allOff();$('kbar').classList.toggle('hid');};
+  $('pcSend').onclick=()=>{const n=Math.max(1,Math.min(64,+$('pcNum').value||1));
+    try{send([0xC0|ch(),n-1]);status('Program Change '+n+' inviato sul canale '+(ch()+1),'ok');}catch(e){status(e.message,'bad');}};
+  draw();
+})();
 </script>
 </body>
 </html>

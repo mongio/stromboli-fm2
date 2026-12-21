@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — Manuale utente
+# STROMBOLI 1.31.9 — Manuale utente
 
 **Firmware alternativo per Korg volca fm2 · Edizione italiana · 20 dicembre 2026**
 
@@ -12,6 +12,20 @@ Questo manuale documenta tutte le funzioni introdotte fino a STROMBOLI **1.30**,
 - **Ulteriore correzione ai sorgenti:** mappatura degli indici delle forme d'onda dell'oscillatore PD e controllo dei limiti. Questa modifica **non** costituisce una soluzione confermata al crash durante il cambio di motore.
 - **Problema noto fino alla 1.31.2:** passando da **alcuni preset FM** al motore **Pd** mentre si suonano note o un pattern, o con impostazioni Pd molto cariche, il display poteva sfarfallare oppure lo strumento poteva bloccarsi. La causa era il carico del processore: il Pd usava tutto il motore VA più l'oscillatore a distorsione di fase. Nella **1.31.3** il Pd ha un motore proprio, molto più leggero (vedi «Novità della 1.31.3»).
 - La versione mostrata dal bootloader Korg può rimanere intenzionalmente **1.11**, per consentire il ripristino tramite l'aggiornamento ufficiale 1.12; la guida storica 1.30 descrive anche una schermata separata con la versione beta. Non affidarti alla sola dicitura storica per identificare un'immagine 1.30.1 compilata separatamente.
+
+## Novità della 1.31.9 — risposte STROMBOLI (ancora da sistemare)
+
+**Problema noto (prima prova sullo strumento, 21/12/2026):** le risposte STROMBOLI ancora non arrivano al computer. L'editor legge solo la parte Korg di programmi e pattern e mette i valori di default per la parte STROMBOLI; la lettura a blocchi non funziona. L'invio al volca funziona. Non rimandare al volca, dopo averli letti con l'editor, suoni o pattern con impostazioni STROMBOLI a cui tieni.
+
+Fino alla 1.31.8 il volca riceveva i messaggi STROMBOLI ma non mandava mai le risposte: leggendo un programma o un pattern, l'editor metteva in silenzio i valori di default per filtro, LFO, effetti, glide, probabilità, condizioni e il resto (motore e forme d'onda invece arrivavano, perché viaggiano nel dump Korg). Ora le risposte partono dal ciclo MIDI del firmware, come i dump Korg. Lo stesso vale per la lettura dei pattern a blocchi (da confermare sullo strumento).
+
+## Novità della 1.31.8 — correzione e tastiera
+
+La 1.31.7 sullo strumento non rispondeva alle richieste a blocchi: il codice stava in una zona di memoria usata dalla pila del processore. La 1.31.8 lo sposta in una zona sicura (da confermare sullo strumento). Nell'editor ci sono anche una **tastiera su schermo** in basso (due ottave, mouse o tasti A W S E D F T G Y H U J K, Z / X per l'ottava, velocity regolabile) e il pulsante **Program Change** (programma 1–64 sul canale scelto).
+
+## Novità della 1.31.7 — lettura dei pattern a blocchi (editor)
+
+Per le interfacce MIDI che perdono i SysEx lunghi, come la **Zoom L6max** (dopo il dump Korg di un pattern, 2196 byte, smette di far passare il MIDI finché non si stacca l'USB), l'editor può leggere i pattern in **16 messaggi corti** da 148 byte. Si attiva con la casella **"pattern a blocchi"** in alto nell'editor (la scelta resta memorizzata). Sul volca non cambia nulla: il pattern letto a blocchi è lo stesso del dump Korg. L'invio dei pattern al volca resta il dump Korg.
 
 ## Novità della 1.31.6 — PARAMETER con i soli parametri del motore
 

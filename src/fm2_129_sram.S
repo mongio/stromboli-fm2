@@ -1882,6 +1882,10 @@ pw_out:
  *   type 0 = program block of slot num (0..63), 1 = block of the program in
  *   use, 2 = pattern block of slot num (0..15), 3 = block of the pattern in
  *   use. Blocks with a wrong mark, version or check are ignored.
+ *   1.31.7: type 4 = request only, F0 7D 53 54 01 02 04 slot blk F7: the
+ *   Korg pattern of slot (the 1920 bytes of the RAM bank, as the Korg dump
+ *   0x4C) in 16 blocks of 120 bytes; answer 01 04 slot blk [packed] F7, 148
+ *   bytes, short enough for interfaces that lose long SysEx.
  * Every received MIDI byte (b.w at 0x200146EC, r0 port, r1 byte) passes here
  * first, then goes on to the Korg parser. */
 .equ SX_MAX, 68
@@ -1944,13 +1948,15 @@ sx_message:
     bne sxm_out
     ldrb r5, [r4, #5]             @ type
     ldrb r6, [r4, #6]             @ num
-    cmp r5, #3
+    cmp r5, #4
     bhi sxm_out
     ldrb r0, [r4, #4]
     cmp r0, #2
     beq sxm_request
     cmp r0, #1
     bne sxm_out
+    cmp r5, #4                    @ 1.31.7: type 4 is a request only
+    beq sxm_out
     /* data: unpack the bytes after num into sp */
     add r0, r4, #7
     sub r1, r7, #7
@@ -2017,10 +2023,13 @@ sxm_pat_live:
     bl ext_copy
     bl pat_apply
     b sxm_out
-sxm_request:
-    mov r0, r5
-    mov r1, r6
-    bl sx_send
+sxm_request:                      @ 1.31.9: only marked here, answered from the Korg MIDI poll
+    adr.w r3, sx_header           @ (sx_poll in the flash blob), as the Korg dumps
+    ldrb r0, [r4, #7]
+    strb r0, [r3, #8]             @ block (type 4)
+    strb r6, [r3, #10]            @ num
+    adds r0, r5, #1
+    strb r0, [r3, #9]             @ pending: type + 1, written last
 sxm_out:
     add sp, sp, #64
     pop {r4, r5, r6, r7, pc}
@@ -2052,13 +2061,15 @@ sxu_done:
     sub r0, r2, r6
     pop {r4, r5, r6, pc}
 
-/* answer a request: r0 = type, r1 = num. Header now byte by byte (as Korg
+/* answer a request: r0 = type, r1 = num, r2 = block (type 4). Header now byte by byte (as Korg
  * sends its headers), the block through the Korg dump pump (TX state
  * 0x20002E60, data buffer 0x2001D126, packed, F7 at the end). Busy = drop. */
 sx_send:
     push {r4, r5, r6, r7, lr}
     mov r5, r0
     mov r6, r1
+    adr r3, sx_header
+    strb r2, [r3, #8]             @ 1.31.7: block byte (sent for type 4 only)
     ldr r7, =0x20002E60
     ldrb r0, [r7, #0x14]
     tst r0, #0x10
@@ -2073,6 +2084,8 @@ sx_send:
     beq sxs_pat
     cmp r5, #3
     beq sxs_pat_live
+    cmp r5, #4
+    beq sxs_chunk
     cmp r6, #64
     bhs sxs_out
     movs r0, #EXT_N
@@ -2095,6 +2108,18 @@ sxs_pat:
     mov r4, r0
     movs r2, #PAT_N
     b sxs_go
+sxs_chunk:                        @ 1.31.7: 120 bytes of the Korg pattern (RAM bank, source of the Korg dump 0x4C)
+    orr r0, r6, r2
+    cmp r0, #16
+    bhs sxs_out
+    ldr r1, =ROOT
+    ldr r1, [r1]
+    mov r0, #0x780
+    mla r1, r6, r0, r1
+    movs r0, #120
+    mla r4, r2, r0, r1
+    movs r2, #120
+    b sxs_go
 sxs_pat_live:
     ldr r4, =pat_live
     mov r0, r4
@@ -2110,6 +2135,10 @@ sxs_go:
     adr r4, sx_header
     strb r5, [r4, #6]
     strb r6, [r4, #7]
+    movs r6, #8
+    cmp r5, #4
+    it eq
+    moveq r6, #9                  @ type 4: block byte after the header
     movs r5, #0
 sxs_head:
     ldrb r1, [r4, r5]
@@ -2117,7 +2146,7 @@ sxs_head:
     ldr r12, =0x20015379
     blx r12
     adds r5, #1
-    cmp r5, #8
+    cmp r5, r6
     blo sxs_head
     pop {r1}
     movs r0, #0
@@ -2129,9 +2158,16 @@ sxs_head:
     strb r0, [r7, #0x14]
 sxs_out:
     pop {r4, r5, r6, r7, pc}
+
+/* 1.31.9: b.w at 0x200141A8 (Korg MIDI poll, first instruction) -> sx_poll in the flash blob */
+sx_poll_v:
+    ldr r12, =0x0020FC61
+    bx r12
+
     .ltorg
 sx_header:
     .byte 0xF0, 0x7D, 0x53, 0x54, 0x01, 0x01, 0, 0
+    .byte 0, 0, 0, 0              @ +8 block (type 4), +9 pending request (type + 1, 0 = none), +10 num
 sx_len:
     .byte 0, 0, 0, 0
 sx_buf:

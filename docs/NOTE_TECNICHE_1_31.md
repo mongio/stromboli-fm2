@@ -113,3 +113,24 @@ L'impostazione diretta dell'operatore (`0x200129A4`) resta con i limiti Korg.
 - **`pm_mask`** (r2 = operatore 0..5, 6 = A → r4): FM 0; VA OP3 `0x3C0000` (OSCM FreC FrEf dEtU, 0x12..0x15), VA OP4/OP5 e Pd OP3/OP4 `0x7C0000` (anche WAvE 0x16), A `0x100` (FdbK, 0x16 + 8). Gli operatori-inviluppo leggono solo `va_env` (EG, livello, AMS a `+0xC`), mai l'intonazione del record; il feedback c'è solo nei kernel FM.
 - **`op_step`**: dopo il nuovo operatore, se il parametro corrente (`[r0+2]`) è mascherato va a OLvL 0x11, con `[r0+5] = 0xFF`, `[r0+6] = 0` come lo store Korg.
 - **Prove** `verify_1316.py`: giro completo avanti e indietro per ogni motore e operatore (FM 23 / 44, VA OP3 19, OP4-5 18, Pd OP3-4 18, A 43), display dopo il giro, OPERATOR su un parametro mascherato.
+
+## 1.31.7: pattern a blocchi (SysEx STROMBOLI tipo 4)
+
+- Motivo: la Zoom L6max perde i SysEx lunghi dal MIDI IN verso l'USB (pezzi da 256 byte; dopo un invio USB non concluso entro 100 ms il suo firmware 1.10 resta "occupato" finché non si stacca l'USB). I programmi (~170 byte) passano, il dump Korg del pattern (2196 byte) no.
+- Richiesta `F0 7D 53 54 01 02 04 slot blk F7` (slot 0..15, blk 0..15) → risposta `F0 7D 53 54 01 01 04 slot blk [120 byte impacchettati 7 in 8] F7`, 148 byte. Sorgente: banco RAM `[ROOT] + slot * 0x780 + blk * 120`, la stessa del dump Korg 0x4C (`0x20013FA4` riempie il suo buffer con `0x200134D0`).
+- Codice: `sx_message` (blocco SRAM) accetta il tipo 4 solo come richiesta (dati tipo 4 ignorati, blocco mancante ignorato) e chiama `sx_chunk` nel blocco del glide (spostato in `sx_send` nella 1.31.8, vedi sotto). `sx_chunk`: pompa occupata (bit 0x10 di `0x20002E60+0x14`) = scarta, copia 120 byte in `0x2001D126`, intestazione di 9 byte con `0x20015379`, dati con la pompa Korg `0x20013DF5` (impacchettati, F7 in fondo).
+- Editor: casella "pattern a blocchi" (localStorage), `reqPatternBlocks`: 16 richieste, attesa 1 s, 3 tentativi per blocco.
+- Prove `verify_1317.py`: tre slot, 16 blocchi ciascuno = banco, 148 byte, nessun byte di stato dentro, richieste fuori campo ignorate, dati tipo 4 ignorati, sorgente del dump Korg uguale, richiesta tipo 2 e dump Korg ricevuto dopo i blocchi.
+
+## 1.31.8: tipo 4 fuori dalla zona della pila
+
+- Sullo strumento la 1.31.7 non rispondeva: `sx_chunk` stava a `0x2000FF6C–0x2000FFF0`, in cima alla sezione ff12 copiata a `0x20006000`, dove scende la pila principale (MSP iniziale `0x20010000`, letterale a logico `0x700`). L'emulatore non la usa, quindi le prove passavano.
+- Ora il tipo 4 è dentro `sx_send` (blocco SRAM, fine `0x2001B020`): r2 = blocco, intestazione di 9 byte per il tipo 4 (`sx_header` allungato di 4 byte), sorgente `[ROOT] + slot * 0x780 + blk * 120`. `GLIDE_LIMIT` abbassato a `0x2000FF70`: sopra c'è la pila.
+- Editor: tastiera su schermo e Program Change (`0xC0 | canale, programma - 1`).
+
+## 1.31.9: risposte STROMBOLI dal ciclo MIDI
+
+- Prova di Mario con la U-24 e MIDI Monitor: arrivano i dump Korg, nessuna risposta STROMBOLI (nemmeno tipo 0/1/2); la ricezione STROMBOLI funziona (filtro inviato e sentito). Fino alla 1.31.8 `sx_message` chiamava `sx_send` dentro la ricezione del byte F7 (hook 0x200146EC); sullo strumento non esce nulla, nell'emulatore sì.
+- Ora `sx_message` segna solo la richiesta in `sx_header` (+9 tipo + 1, +10 num, +8 blocco). Hook a 0x200141A8 (prima istruzione del poll MIDI Korg, `PUSH.W {r3-r11,lr}`) → `sx_poll_v` (SRAM) → voce +20 della tabella del blocco in flash → `sx_poll`: se c'è una richiesta e la pompa è libera (bit 0x10 di `0x20002E60+0x14`) chiama `sx_send`, poi esegue il PUSH spostato e torna a 0x200141AC. Stesso percorso dei dump Korg.
+- Prove: nell'emulatore il poll butta il dump in corso se il byte `0x20001DB0` (letto da 0x200153F0 → 0x2021C1) è 0; le prove lo mettono a 1 come sullo strumento, dove i dump Korg partono da lì. `verify_1317`: blocchi, richieste ignorate, dump Korg 0x1C reale uguale ai blocchi, richiesta Korg e STROMBOLI di fila (entrambe con risposta). `verify_129`: risposte STROMBOLI dal poll, nessuna risposta dentro la ricezione.
+- Spazio: SRAM fino a 0x2001B030 (limite 0x2001B040), blocco in flash fino a 0x20FFCC (limite 0x20FFF0).

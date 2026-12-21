@@ -49,6 +49,35 @@ table:
     b.w cr_check          @ +14 BL at 0x0020C666 (was 0x0020DB70)
     b.w motion_end        @ +18 BL at 0x00209062 (was 0x00208598)
     b.w load_fx           @ +1C pattern loads (BL to 0x00208900, 5 places)
+    b.w sx_poll           @ +20 1.31.9: Korg MIDI poll 0x200141A8 (via sx_poll_v in SRAM)
+
+/* 1.31.9: STROMBOLI answers from the main loop, like the Korg dumps (sending
+ * from the MIDI receive, as up to 1.31.8, works in the emulator but nothing
+ * comes out of the instrument). sx_message leaves the request in sx_header
+ * (+9 type + 1, +10 num, +8 block); here, with the dump pump free, it is sent
+ * with sx_send; then the displaced PUSH and back to the Korg poll. */
+sx_poll:
+    push {r3, lr}
+    ldr r3, =SX_HEADER
+    ldrb r0, [r3, #9]
+    cbz r0, sxp_korg
+    ldr r1, =0x20002E60
+    ldrb r2, [r1, #0x14]
+    tst r2, #0x10
+    bne sxp_korg                  @ a dump is running: next poll
+    movs r2, #0
+    strb r2, [r3, #9]
+    subs r0, #1
+    ldrb r1, [r3, #10]
+    ldrb r2, [r3, #8]
+    ldr r12, =SX_SEND
+    blx r12
+sxp_korg:
+    pop {r3, lr}
+    push.w {r3, r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr r12, =0x200141AD
+    bx r12
+    .ltorg
 
 /* MEMORY + keys (r0 chain, r1 keys held, r2 keys held before). */
 chain_build:

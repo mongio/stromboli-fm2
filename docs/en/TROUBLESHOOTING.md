@@ -1,4 +1,4 @@
-# STROMBOLI 1.31.6 — Troubleshooting and known issues
+# STROMBOLI 1.31.9 — Troubleshooting and known issues
 
 ## Freeze / display flicker while switching FM → Pd
 
@@ -27,3 +27,7 @@ Standard Korg dumps may not include STROMBOLI extension blocks for filters, LFOs
 ## Reporting a reproducible issue
 
 Record the starting program/pattern, FM/VA/Pd setting, active notes/polyphony, effect types, transport PLAY/STOP, exact control sequence, and whether the same behavior reproduces after a restart. Keep the problematic preset for investigation.
+
+## STROMBOLI answers (1.29–1.31.9)
+
+On the instrument the volca receives STROMBOLI messages (sending from the editor works) but its answers do not reach the computer, through any interface (tested with a Zoom U-24 and MIDI Monitor, 21/12/2026). The editor therefore reads only the Korg part and uses defaults for filter, LFOs, effects, glide, probabilities and the rest; reading patterns in blocks does not work. 1.31.9 moves the answers to the firmware MIDI poll: not enough. Work in progress.

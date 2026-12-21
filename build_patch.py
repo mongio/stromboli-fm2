@@ -1,4 +1,4 @@
-"""Build the experimental 1.31.6 payload from the exact original Korg 1.12.
+"""Build the experimental 1.31.9 payload from the exact original Korg 1.12.
 
 1.20 = 1.19 with the chain simplified: page CR only (ON = free chain +
 recording on it, OFF = Korg chain); CH and CC (live capture) removed.
@@ -63,7 +63,7 @@ ITCM_TO_LOGICAL = 0x10000
 COND_TEXT = ['OFF ','1-2 ','2-2 ','1-3 ','2-3 ','3-3 ',
              '1-4 ','2-4 ','3-4 ','4-4 ','1ST ','N1ST']
 MESSAGES = ['ALL 100  ','ALL 75   ','ALL 50   ','ALL 25   ',
-            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.6',
+            'RANDOM   ','COPY ALL ','COND OFF ','RESET ALL','ST 1.31.9',
             'HOLD ON  ','HOLD OFF ','T RIPARTE','T SPEGNE ']
 
 
@@ -238,7 +238,7 @@ SRAM_TO_LOGICAL = 0x1E000-0x20010000
 # 1.31 glide: blob in the free tail of section ff12 (copied by the loader to
 # 0x20006000; Korg data ends at 0x2000EF27), state in ITCM, ISR stub in ITCM
 GLIDE_BLOB = 0x2000EF40
-GLIDE_LIMIT = 0x2000FFF0
+GLIDE_LIMIT = 0x2000FF70        # 1.31.7: above is the main stack (MSP 0x20010000, grows down): code there gets overwritten on the instrument
 GLIDE_TO_LOGICAL = 0x14000-0x20006000
 GLIDE_STATE = 0x3890           # 112 bytes: counter, PRNG, notes per part, drift per voice
 GLIDE_ISR = 0x174C             # ITCM stub before the modulation call (original FF padding)
@@ -359,7 +359,9 @@ def assemble_flash(itcm_symbols):
     with tempfile.TemporaryDirectory() as tmp:
         inc = Path(tmp)/'itcm_symbols.inc'
         inc.write_text(''.join(f'.equ {n}, {v|1:#x}\n' for n,v in sorted(itcm_symbols.items())
-                               if n in ('chain_q','block_bits','load_types','pat_dirty','pc_apply')))
+                               if n in ('chain_q','block_bits','load_types','pat_dirty','pc_apply'))
+                       +(f'.equ SX_SEND, {itcm_symbols["sx_send"]|1:#x}\n.equ SX_HEADER, {itcm_symbols["sx_header"]:#x}\n'
+                         if 'sx_send' in itcm_symbols else ''))
         obj = Path(tmp)/'f.o'; binary = Path(tmp)/'f.bin'
         subprocess.run(['llvm-mc','-triple=thumbv7em-none-eabi','-mcpu=cortex-m7','-I',tmp,
                         '-filetype=obj',str(BASE/'src/fm2_129_flash.S'),'-o',str(obj)],check=True)
@@ -638,6 +640,8 @@ def build():
         (0x20014AC8+SRAM_TO_LOGICAL,thumb_bl(0x20014AC8,0x200134EC),thumb_bl(0x20014AC8,SRAM_SYMBOLS['pat_sysex'])),
         (0x20014B10+SRAM_TO_LOGICAL,thumb_bl(0x20014B10,0x20015190),thumb_bl(0x20014B10,SRAM_SYMBOLS['alg_kernel'])),
         (0x200146EC+SRAM_TO_LOGICAL,bytes.fromhex('022870b5'),hook_branch(0x200146EC,SRAM_SYMBOLS['sx_rx'],4)),
+        # 1.31.9: STROMBOLI answers from the Korg MIDI poll (first instruction PUSH.W)
+        (0x200141A8+SRAM_TO_LOGICAL,bytes.fromhex('2de9f84f'),hook_branch(0x200141A8,SRAM_SYMBOLS['sx_poll_v'],4)),
         (0x20014F74+SRAM_TO_LOGICAL,struct.pack('<I',0x2058D7),struct.pack('<I',SRAM_SYMBOLS['led_filter']|1)),
         # 1.31.3: global parameter 10 = Program Change reception (bit 9 of the
         # Korg global word, stored set = OFF, shown inverted): read, key mask

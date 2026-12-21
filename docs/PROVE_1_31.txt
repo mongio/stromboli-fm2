@@ -1,12 +1,29 @@
-VOLCA FM2 1.31.6 — COSE DA PROVARE
+VOLCA FM2 1.31.9 — COSE DA PROVARE
 
 Segna OK / PROBLEMA / NON PROVATO, con una nota se serve.
 Prima di tutto: backup via SysEx.
 
 INSTALLAZIONE
 uPdatE, SYS_000...SYS_100, End:
-GL, tasto 16 = "ST 1.31.6":
+GL, tasto 16 = "ST 1.31.9":
 Pattern, programmi, effetti, scale, ratchet, swing e catene come prima:
+
+RISPOSTE STROMBOLI (1.31.9)
+Leggi programma in uso: stato "Programma in uso letto" (senza "senza blocco STROMBOLI"):
+Filtro diverso dai default: letto dal volca uguale a quello impostato:
+Leggi pattern (U-24): probabilità/condizioni lette come sul volca:
+Con la L6max, "pattern a blocchi" acceso: pattern letto, poi programma letto:
+
+TASTIERA E PROGRAM CHANGE (1.31.8, editor)
+Tastiera su schermo: le note suonano sul volca (mouse e tasti A W S E...):
+Z / X cambiano ottava:
+Program Change 5 -> il volca passa al programma 5:
+
+PATTERN A BLOCCHI (1.31.7-1.31.8, editor con la L6max)
+Casella "pattern a blocchi" accesa: Leggi pattern arriva (16 blocchi):
+Subito dopo, Leggi programma funziona ancora (niente blocco della L6max):
+Backup dei 16 pattern a blocchi:
+Pattern letto a blocchi = stesso pattern letto con la U-24 senza casella:
 
 PARAMETER (1.31.6)
 Pd, OP4: PARAMETER gira ON EGr1..EGL4 LSbP..KvS OLvL e torna a ON (niente OSCM FreC FrEf dEtU WAvE):

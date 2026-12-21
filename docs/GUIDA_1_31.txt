@@ -1,4 +1,4 @@
-VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.6 (STROMBOLI)
+VOLCA FM2 — FIRMWARE SPERIMENTALE 1.31.9 (STROMBOLI)
 Glide: OFF / ON / LEGATO / DRIFT con tempo, curva e instabilità (dEPt),
 salvato nel programma. 1.31.1: motore Pd più leggero. 1.31.2: in EDIT
 PARAMETER e OPERATOR +/- girano in tondo. 1.31.3: Pd a due linee
@@ -28,6 +28,23 @@ Collega l'uscita audio del computer al SOLO ingresso SYNC IN del FM2.
 
 
 COSA CAMBIA RISPETTO ALLA 1.24
+
+1.31.9:
+- Le risposte STROMBOLI (blocco dei programmi e dei pattern, pattern a
+  blocchi) partono dal ciclo MIDI del firmware, come i dump Korg. Fino alla
+  1.31.8 non uscivano mai dallo strumento: l'editor metteva in silenzio i
+  valori di default per filtro, LFO, effetti, probabilità e il resto.
+
+1.31.8:
+- Corregge la 1.31.7: sullo strumento i blocchi non rispondevano (il codice
+  stava nella zona della pila, in cima alla sezione ff12).
+- Editor: tastiera su schermo (due ottave, mouse o tasti A W S E D F T G Y
+  H U J K, Z X ottava) e invio del Program Change.
+
+1.31.7:
+- Editor: lettura dei pattern in 16 blocchi corti (casella "pattern a
+  blocchi"), per le interfacce MIDI che perdono i SysEx lunghi (Zoom
+  L6max). Sul volca nient'altro cambia.
 
 1.31.6:
 - EDIT: anche PARAMETER salta i parametri che il motore non usa (FM tutto).
